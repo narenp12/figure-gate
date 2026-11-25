@@ -33,14 +33,17 @@ quoted as evidence that these gates discriminate.
 """
 
 import functools
+import itertools
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_hex
 import numpy as np
 import pytest
 
 from conftest import STYLE_SHEET                              # noqa: E402
 
 import check_figure as cf                                     # noqa: E402
+import check_palette as cp                                    # noqa: E402
 
 # Styles published by their authors as accessible under colour vision
 # deficiency. This is the corpus's ground truth and the only label in it that
@@ -191,6 +194,30 @@ def test_no_palette_published_as_colourblind_safe_is_rejected():
         f"and the Series color gate rejects them. CVD_TARGET is derived from "
         f"Stone, Szafir & Setlur rather than from any palette, so a clash here "
         f"is evidence about the floor and not about the palette")
+
+
+def _closest_lightness_pair(sheet):
+    with plt.style.context(sheet):
+        cycle = [to_hex(c["color"]).upper()
+                 for c in plt.rcParams["axes.prop_cycle"]]
+    cycle = list(dict.fromkeys(cycle))
+    lightness = {h: cp.linear_to_cam02ucs(cp.hex_to_linear(h))[0]
+                 for h in cycle}
+    return min((abs(lightness[a] - lightness[b]), a, b)
+               for a, b in itertools.combinations(cycle, 2))
+
+
+def test_a_categorical_lightness_floor_would_reject_the_labelled_class():
+    """Why no gate holds a cycle to a minimum J' difference. Two of the four labelled styles have a pair under
+    0.51 J' apart, so any floor above that fails the corpus's ground truth.
+    Measured 2026-10-15 on proposal; the style guide states the rule."""
+    for sheet, pair in (("seaborn-v0_8-colorblind", ("#009E73", "#D55E00")),
+                        ("tableau-colorblind10", ("#FF800E", "#ABABAB"))):
+        gap, a, b = _closest_lightness_pair(sheet)
+        assert gap < 0.51, (
+            f"{sheet}'s closest lightness pair is now {gap:.2f} J' apart. "
+            "Re-measure before proposing a categorical lightness floor")
+        assert {a, b} == set(pair), (sheet, a, b)
 
 
 def test_the_colour_gate_rejects_most_of_the_unlabelled_class():

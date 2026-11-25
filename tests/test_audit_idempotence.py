@@ -129,8 +129,8 @@ def test_the_demo_figure_survives_two_audits():
 @pytest.mark.parametrize("build", external.BUILDERS, ids=lambda b: b.__name__)
 def test_an_external_style_figure_survives_two_audits(build):
     """Every installed style, looped rather than parametrized, because the
-    style list grows with the matplotlib version and the collected test count
-    is a stated number."""
+    style list grows with the matplotlib version and the collected tests
+    should not."""
     for sheet in external.external_styles():
         with plt.style.context(sheet):
             fig, twin = build(), build()

@@ -504,8 +504,8 @@ api = [
 # Out of `dev` on purpose: the documented command is
 # `uv run rtk pytest tests/ -n auto -q`, and running the figure gates should not
 # start requiring a 150MB Chromium. Without this group `test_docs_render.py`
-# still collects -- so the documented test count is the same number on every
-# machine -- and skips at run time. CI installs it in the docs job.
+# still collects, so every machine collects the same tests, and skips at run
+# time. CI installs it in the docs job.
 #
 # Same marker as `docs`, and for the same reason.
 docs-test = [

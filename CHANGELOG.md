@@ -65,6 +65,14 @@ behind a threshold this project enforces.
 - `EXTERNAL_CLAIMS["anomalous trichromacy the commoner form"]`,
   `test_the_anomalous_share_is_the_sum_the_table_gives`, and `Sharpe` in
   `GUIDE_CITED`.
+- `test_no_test_module_skips_at_import` and
+  `test_the_import_skip_check_sees_a_module_level_call` in
+  `tests/test_docs_match_code.py`.
+- `test_a_categorical_lightness_floor_would_reject_the_labelled_class` in
+  `tests/test_external_style_corpus.py`, and the rule in `style-guide.md`.
+- `EXTERNAL_CLAIMS["a truncated-axis rule that ignores the mark"]`, and
+  Tonglet et al. (2025) in the `choosing-a-form.md` References.
+- `RETRACTED_CLAIMS["a stated size for the test suite"]`.
 
 #### Changed
 
@@ -302,6 +310,15 @@ behind a threshold this project enforces.
   panels with identical findings print once, `ax0, ax1: `. The separation
   clauses open `CVD` and `normal vision`. The head is followed by `; `.
 - `check_palette.py` CLI: the name column is as wide as the longest row name.
+- `CONTRIBUTING.md`: the bar for a new gate gains a fourth item, a corpus diff.
+  "Running things" names what CI's `test` matrix installs and how to run a test
+  on matplotlib 3.8.4. The release steps add the local-tag trap in
+  `make audit-api` and a Zenodo check.
+
+#### Removed
+
+- `test_the_stated_test_count_is_the_real_one`, and the suite size in
+  `docs/design.md`.
 
 ### Why it changed
 
@@ -734,6 +751,17 @@ its short-description warning named no fix. Two panels drawing one pair printed
 the same Series color clauses twice with no panel named, and the palette table
 started `Normal-vision floor (all-pairs)`'s detail three columns late. Each now
 has a test. `make sweep` over the 25 corpus figures records no verdict change.
+
+Three decisions lived only in notes outside the repository, where a
+contributor cannot see them. A categorical lightness floor was measured and
+rejected on 2026-10-15. Misviz's truncated-axis rule disagrees with the Form
+row by design. Every gate change is diffed against the corpus. Each is now a
+test, a ledger entry or a checklist item.
+
+The stated suite size moved with every added test and every new backticked
+span, so most changes also edited `docs/design.md`. The defect the count
+caught, a test file dropped at collection by a module-level
+`pytest.importorskip`, is now tested directly.
 
 ## 0.10.0 — 2026-09-30
 

@@ -1399,6 +1399,16 @@ RETRACTED_CLAIMS = {
                "puts one unit at two theoretical JNDs",
         "retracted": "2026-10-20",
     },
+    "a stated size for the test suite": {
+        "pattern": r"suite is \d[\d,]* tests",
+        "instead": "each check has a test asserting it catches a figure with "
+                   "exactly that defect",
+        "why": "the number moved with every added test and every new code "
+               "span, so each change edited docs/design.md. What the count "
+               "caught, a test file dropped at collection, "
+               "test_no_test_module_skips_at_import catches directly",
+        "retracted": "2026-11-24",
+    },
     "ACM or Elsevier rejecting a submission for Type 3 fonts": {
         "pattern": r"(ACM|Elsevier)[^.]{0,80}reject[^.]{0,40}submission",
         "instead": "IEEE PDF eXpress does not accept Type 3 and refuses the "
@@ -1567,6 +1577,16 @@ def test_the_retraction_pattern_still_matches_the_sentence_it_retired():
         (SKILL / "references" / "style-guide.md").read_text(encoding="utf-8").split()), re.I), (
         "the pattern matches the corrected sentence too, so it forbids the "
         "replacement as well as the claim")
+
+
+def test_the_suite_size_pattern_still_matches_the_sentence_it_retired():
+    """The `docs/design.md` sentence as 0.10.0 shipped it."""
+    shipped = ("The suite is 2293 tests, and each check has one asserting it "
+               "catches a figure with exactly that defect.")
+    pattern = RETRACTED_CLAIMS["a stated size for the test suite"]["pattern"]
+    assert re.search(pattern, shipped, re.I)
+    assert not re.search(pattern, " ".join(
+        document("docs/design.md").read_text(encoding="utf-8").split()), re.I)
 
 
 def test_the_built_figure_pattern_still_matches_the_readme_it_retired():
@@ -1841,6 +1861,17 @@ EXTERNAL_CLAIMS = {
                  "deficiency in European Caucasians is about 8% in men and "
                  "about 0.4% in women and between 4% and 6.5% in men of "
                  "Chinese and Japanese ethnicity.",
+    },
+    "a truncated-axis rule that ignores the mark": {
+        "document": "choosing-a-form.md",
+        "anchor": "calls a chart truncated when one of its vertical axes starts above zero",
+        "source": "Tonglet, Zimny, Tuytelaars & Gurevych, Is this chart lying "
+                  "to me?, arXiv:2508.21675v3, 2025, Appendix L",
+        "doi": "10.48550/arXiv.2508.21675",
+        "verified": "2026-11-24",
+        "quote": "A visualization has a truncated axis if one or more of its "
+                 "sorted vertical axes start with a numerical value strictly "
+                 "higher than 0.",
     },
     "graphical perception ordering": {
         "document": "choosing-a-form.md",

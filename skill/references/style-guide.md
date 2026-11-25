@@ -248,6 +248,13 @@ channel a desaturation keeps. In OKLab lightness the same two pairs are 0.018
 and 0.221: the ordering is the same and the numbers are not, and a reader who
 recomputes one convention against the other concludes the guide has drifted.
 
+No gate holds a categorical cycle to a lightness floor. matplotlib's
+seaborn colorblind and Tableau colorblind style sheets, both published as
+colourblind-safe, each carry a pair under 0.51 apart in CAM02-UCS lightness J′
+(in the first, `#009E73` vs `#D55E00`), so any floor above that rejects palettes
+the colour gate is checked against. Surviving grayscale is the second channel's
+job.
+
 ### Sequential: viridis, as shipped
 
 viridis is perceptually uniform, monotone in lightness, colorblind-safe, and in
