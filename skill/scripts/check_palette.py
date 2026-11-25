@@ -838,14 +838,16 @@ def _cvd_detail(a: str, b: str, d: float, kind: str, at: str,
     return (f"worst {a} vs {b} dE {d:.1f} ({kind} at severity {at}) - "
             f"tritan {tritan:.1f}"
             + ("" if d >= CVD_TARGET or not fix
-               else "  [FIX] needs direct labels/gaps/texture, or re-step"))
+               else "  [FIX] label the series directly, or separate them "
+                    "by gap or texture, or move one of the pair"))
 
 
 def _normal_detail(a: str, b: str, d: float) -> str:
     """The normal-vision row's detail."""
     return (f"worst {a} vs {b} dE {d:.1f}"
             + ("" if d >= NORMAL_FLOOR else
-               "  [FIX] move one of the pair, or re-step the ramp"
+               "  [FIX] move one of the pair further away in lightness "
+               "or hue"
                f"  [WHY] below {NORMAL_FLOOR}, hard to tell apart in "
                "full color"))
 
@@ -890,15 +892,24 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         ls = [v[0] for v in lab]
         mono = all(x > y for x, y in zip(ls, ls[1:])) or all(x < y for x, y in zip(ls, ls[1:]))
         rows.append(("Lightness monotone", mono, "steps read light->dark" if mono
-                     else "steps are not monotone in lightness"))
+                     else "steps are not monotone in lightness  [FIX] order the "
+                     "steps by lightness, or pick a ramp whose lightness runs "
+                     "one way"))
         gaps = [abs(x - y) for x, y in zip(ls, ls[1:])]
         gap_ok = all(g >= ORDINAL_DL_MIN for g in gaps)
         rows.append(("Adjacent dL", gap_ok,
-                     f"min gap {min(gaps):.3f}" if gaps else "single step"))
+                     (f"min gap {min(gaps):.3f} (floor {ORDINAL_DL_MIN})"
+                      + ("" if gap_ok else "  [FIX] spread the steps further "
+                         "apart in lightness, or use fewer steps"))
+                     if gaps else "single step"))
         light_end = max(colors, key=lambda c: linear_to_oklab(hex_to_linear(c))[0])
         cr = contrast(light_end, surface)
-        rows.append(("Light-end contrast", cr >= ORDINAL_LIGHT_END_CONTRAST_MIN,
-                     f"{light_end} at {cr:.2f}:1 vs surface"))
+        end_ok = cr >= ORDINAL_LIGHT_END_CONTRAST_MIN
+        rows.append(("Light-end contrast", end_ok,
+                     f"{light_end} at {cr:.2f}:1 vs surface"
+                     + ("" if end_ok else "  [FIX] darken the lightest step to "
+                        f"{ORDINAL_LIGHT_END_CONTRAST_MIN}:1 against the "
+                        "surface")))
         # Step uniformity replaced an earlier "Single hue" gate (hue spread <= 20
         # degrees). That gate was a proxy for the property actually wanted, and it
         # rejected perceptually uniform multi-hue ramps such as viridis while
@@ -907,8 +918,12 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         # above plus this one measure directly. The rainbow failure mode the old
         # gate was aimed at (jet) is caught by "Lightness monotone".
         ratio = max(gaps) / min(gaps) if gaps and min(gaps) > 0 else float("inf")
-        rows.append(("Step uniformity", ratio <= ORDINAL_STEP_RATIO_MAX,
-                     f"largest/smallest dL {ratio:.2f}" if gaps else "single step"))
+        even = ratio <= ORDINAL_STEP_RATIO_MAX
+        rows.append(("Step uniformity", even,
+                     (f"largest/smallest dL {ratio:.2f}"
+                      + ("" if even else "  [FIX] space the steps evenly in "
+                         "lightness"))
+                     if gaps else "single step"))
         return all(r[1] for r in rows), rows
 
     # Hex is case-insensitive and its `#` optional, as `hex_to_linear` reads
@@ -923,7 +938,10 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     rows.append(("Lightness band", not band,
                  f"all {len(colors)} inside L {L_MIN}-{L_MAX}" if not band
                  else f"outside: {band}"
-                 + (f" ({n_exempt_band} ink tokens exempted)" if n_exempt_band else "")))
+                 + (f" ({n_exempt_band} ink tokens exempted)" if n_exempt_band else "")
+                 + ("" if not band else f"  [FIX] lighten or darken each into "
+                    f"L {L_MIN}-{L_MAX}, or pass it as ink= if it is text or "
+                    "rules")))
 
     chroma = [c for c, v in zip(colors, lab)
               if key(c) not in ink_set and math.hypot(v[1], v[2]) < CHROMA_MIN]
@@ -932,7 +950,10 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     rows.append(("Chroma floor", not chroma,
                  f"all {len(colors)} >= {CHROMA_MIN}" if not chroma
                  else f"too gray: {chroma}"
-                 + (f" ({n_exempt_chroma} ink tokens exempted)" if n_exempt_chroma else "")))
+                 + (f" ({n_exempt_chroma} ink tokens exempted)" if n_exempt_chroma else "")
+                 + ("" if not chroma else f"  [FIX] raise each to chroma "
+                    f"{CHROMA_MIN}, or pass it as ink= if it is meant to be "
+                    "neutral")))
 
     pairs = (list(itertools.combinations(range(len(colors)), 2)) if all_pairs
              else [(i, i + 1) for i in range(len(colors) - 1)])
@@ -973,7 +994,8 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     low = [(c, round(contrast(c, surface), 2)) for c in colors if contrast(c, surface) < CONTRAST_MIN]
     rows.append(("Contrast vs surface", "warn" if low else True,
                  f"all >= {CONTRAST_MIN}:1" if not low
-                 else f"under {CONTRAST_MIN}:1, each needs a visible direct label: {low}"))
+                 else f"under {CONTRAST_MIN}:1: {low}  [FIX] give each a "
+                 "visible direct label"))
 
     ok = all(r[1] is True for r in rows if r[1] != "warn")
     return ok, rows
@@ -1085,10 +1107,11 @@ def main() -> None:
     kind = "ordinal ramp" if a.ordinal else "categorical"
     print(f"\nPalette ({kind}, surface {a.surface}): {len(colors)} slots")
     warned = False
+    width = max(len(name) for name, _, _ in rows)
     for name, status, detail in rows:
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
         warned = warned or status == "warn"
-        print(f"  [{tag}] {name:<28} {detail}")
+        print(f"  [{tag}] {name:<{width}} {detail}")
     verdict = "ALL CHECKS PASS" if ok else "FAILED - fix the marked checks"
     if ok and warned:
         verdict += " (with advisories - act on the WARN rows)"

@@ -93,7 +93,7 @@ Composition audit: loss
   [PASS] Line weight        2 strokes, thinnest 1.50pt on page (floor 1.0)
   [PASS] Banking            1 line panel, 3.5x from banked
   [PASS] Ink coverage       ink fraction: ax0 0.04 (typical 0.02-0.55)
-  [PASS] Series color       up to 2 data hues per panel: worst pair dE 51.4 ...
+  [PASS] Series color       up to 2 data hues per panel; ax0: CVD worst ... dE 51.4 ...
   [PASS] Dual axis          one data scale per frame
   [PASS] Form               no pie, no 3D, no truncated bar baseline
   [PASS] Identity channel   2 series, legend present

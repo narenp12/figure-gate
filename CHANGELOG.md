@@ -288,6 +288,20 @@ behind a threshold this project enforces.
 - `check_palette.check` matches `ink` case-insensitively and with or
   without the `#`.
 - `simulate_anomalous` rounds severity to the nearest tenth half up.
+- `check_palette.check`: Lightness band, Chroma floor, Contrast vs surface and
+  the four ordinal rows carry a `[FIX]` when they do not pass. Adjacent dL
+  prints its floor.
+- `_cvd_detail`, `_normal_detail` and `check_series_color`'s CVD clause: "move
+  one of the pair" replaces "re-step".
+- `check_fonts`: the `[FIX]` is "set pdf.fonttype and ps.fonttype to 42"; the
+  publisher clause moves to `[WHY]`.
+- `check_alt_text`: the missing-description `[FIX]` ends "or ignore this row if
+  the caption already describes the figure". The short-description warning
+  names `ALT_TEXT_MIN_CHARS` and carries a `[FIX]` and a `[WHY]`.
+- `check_series_color`: each panel's findings open with its index, `ax0: `;
+  panels with identical findings print once, `ax0, ax1: `. The separation
+  clauses open `CVD` and `normal vision`. The head is followed by `; `.
+- `check_palette.py` CLI: the name column is as wide as the longest row name.
 
 ### Why it changed
 
@@ -709,6 +723,17 @@ did the same, so `check_label_attribution` counted them as rivals. A
 grouped as one level. A text `alpha`
 fades its casing as well as its glyphs, and black text at 0.6 cased in white
 over black read 5.7:1 against white where Agg draws 3.8:1.
+
+A review of the detail strings against error-message research (the ITiCSE 2019
+working group on programming error messages; Denny et al. on readability)
+found rows that measured without routing. Six palette rows failed with a number
+and no action. Two categorical rows told the reader to re-step a ramp the
+palette does not have. The Fonts `[FIX]` held the publisher policy and put the
+action after a semicolon. The alt-text row said a caption "discharged" it, and
+its short-description warning named no fix. Two panels drawing one pair printed
+the same Series color clauses twice with no panel named, and the palette table
+started `Normal-vision floor (all-pairs)`'s detail three columns late. Each now
+has a test. `make sweep` over the 25 corpus figures records no verdict change.
 
 ## 0.10.0 — 2026-09-30
 

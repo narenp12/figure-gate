@@ -133,6 +133,8 @@ other hue.
 Protanopia and deuteranopia are gated. Tritan separation is measured and printed
 in the detail string, but not gated.
 
+Every palette row that does not pass names a fix.
+
 ### Ordinal rows
 
 `ordinal=True` swaps the five categorical rows for four that apply to an ordered

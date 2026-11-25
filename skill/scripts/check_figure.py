@@ -4307,8 +4307,10 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
     # deutan.
     tritan = min(sep["tritan"] for _, _, sep, _ in measured)
 
+    # Both clauses open "worst a vs b", so each is named for the vision it
+    # measured; the palette table names them in its row labels instead.
     def cvd(a: str, b: str, sep: dict[str, Any]) -> str:
-        return cp._cvd_detail(a, b, sep["cvd"], sep["cvd_kind"],
+        return "CVD " + cp._cvd_detail(a, b, sep["cvd"], sep["cvd_kind"],
                               sep["cvd_severity"], tritan, fix=False)
 
     fails, notes = [], []
@@ -4320,7 +4322,7 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
         # the row can see are the ones worth naming.
         fails.append(cvd(a, b, sep)
                      + "  [FIX] separate the pair by dash, marker, hatch "
-                       "or mark type as well as hue, or re-step")
+                       "or mark type as well as hue, or move one of the pair")
     else:
         a, b, sep, _ = min(measured, key=lambda m: m[2]["cvd"])
         detail = cvd(a, b, sep)
@@ -4330,7 +4332,7 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
         notes.append(detail)
     # Normal vision: excused by nothing.
     a, b, sep, _ = min(measured, key=lambda m: m[2]["normal"])
-    detail = cp._normal_detail(a, b, sep["normal"])
+    detail = "normal vision " + cp._normal_detail(a, b, sep["normal"])
     (fails if sep["normal"] < cp.NORMAL_FLOOR else notes).append(detail)
     return fails, notes
 
@@ -4396,7 +4398,8 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
     if not by_ax:
         return True, "no categorical series colors"
 
-    fails, notes = [], []
+    fails: list[str] = []
+    notes: list[str] = []
     cp: Any = _sibling("check_palette")
     if cp is None:
         notes.append("check_palette.py is not importable beside this file, "
@@ -4411,11 +4414,19 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
                          + ", so separation went unchecked")
             cp = None
 
+    # Each finding is tagged with its panel, and a finding several panels share
+    # is said once with all of them named: two panels drawing one pair printed
+    # the same clauses twice, with nothing to say which panel was which.
+    panel = {ax: i for i, ax in enumerate(_all_axes(fig))}
+    found: dict[tuple[bool, str], list[int | str]] = {}
+
     for ax, items in by_ax.items():
         distinct = list(dict.fromkeys(h for h, _, _ in items))
+        ax_fails: list[str] = []
+        ax_notes: list[str] = []
 
         if len(distinct) > MAX_SERIES_HUES:
-            fails.append(f"{len(distinct)} distinct data hues in one panel, "
+            ax_fails.append(f"{len(distinct)} distinct data hues in one panel, "
                          f"theme has {MAX_SERIES_HUES}  [FIX] fold the tail into "
                          "'Other' or facet")
 
@@ -4431,7 +4442,7 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
                 by_hue_kind.setdefault((h, kind), set()).add(label)
         for (h, kind), labels in sorted(by_hue_kind.items()):
             if len(labels) > 1:
-                fails.append(f"{h} carries {len(labels)} identities "
+                ax_fails.append(f"{h} carries {len(labels)} identities "
                              f"{sorted(labels)} on {kind} artists"
                              "  [FIX] set an explicit color per series, or facet"
                              "  [WHY] the color cycle wrapped")
@@ -4439,22 +4450,31 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
         if len(distinct) >= 2 and cp is not None:
             fails_ax, notes_ax = _separation(cp, ax, distinct,
                                              artists_by_ax[ax])
-            fails += fails_ax
-            notes += notes_ax
+            ax_fails += fails_ax
+            ax_notes += notes_ax
+
+        for failed, texts in ((True, ax_fails), (False, ax_notes)):
+            if texts:
+                found.setdefault((failed, "; ".join(texts)), []).append(
+                    panel.get(ax, "?"))
+
+    for (failed, text), where in found.items():
+        tagged = ", ".join(f"ax{i}" for i in where) + ": " + text
+        (fails if failed else notes).append(tagged)
 
     max_per_panel = max(
         (len(list(dict.fromkeys(h for h, _, _ in items)))
          for items in by_ax.values()), default=0)
     head = f"up to {max_per_panel} data hues per panel"
     if fails:
-        return False, f"{head}: " + "; ".join(fails)
+        return False, f"{head}; " + "; ".join(fails)
     if cp is None:
         # The hue-count and identity-collision checks above ran; separation,
         # the reason this row exists, did not. A pass would say otherwise.
-        return "warn", (DID_NOT_RUN + f"{head}: " + "; ".join(notes)
+        return "warn", (DID_NOT_RUN + f"{head}; " + "; ".join(notes)
                         + "  [FIX] copy check_palette.py in beside it, or "
                         "install the package")
-    return True, f"{head}: " + ("; ".join(notes) if notes else "nothing to compare")
+    return True, f"{head}; " + ("; ".join(notes) if notes else "nothing to compare")
 
 
 # --- structure --------------------------------------------------------------
@@ -6177,9 +6197,10 @@ def check_fonts(fig: Figure) -> tuple[bool | str, str]:
     type3 = [k for k in ("pdf.fonttype", "ps.fonttype")
              if int(mpl.rcParams[k]) == 3]
     if type3:
-        notes.append(f"{' and '.join(type3)} = 3 (Type 3)  [FIX] IEEE PDF eXpress "
-                     "refuses the upload and ACM/Elsevier catch it in "
-                     "production; set both to 42")
+        notes.append(f"{' and '.join(type3)} = 3 (Type 3)  [FIX] set "
+                     "pdf.fonttype and ps.fonttype to 42  [WHY] IEEE PDF "
+                     "eXpress refuses the upload, and ACM and Elsevier catch "
+                     "it in production")
 
     family = mpl.rcParams["font.family"]
     families = ([family] if isinstance(family, str) else list(family)) or [
@@ -6356,12 +6377,14 @@ def check_alt_text(fig: Figure) -> tuple[bool | str, str]:
     text = str(getattr(fig, ALT_TEXT_ATTR, "") or "").strip()
     if not text:
         return "warn", ("no description attached  [FIX] describe(fig, \"...\") "
-                        "and pass alt_metadata(fig, path) to savefig; if the "
-                        "document's caption carries it, this row is discharged")
+                        "and pass alt_metadata(fig, path) to savefig, or "
+                        "ignore this row if the caption already describes "
+                        "the figure")
     if len(text) < ALT_TEXT_MIN_CHARS:
-        return "warn", (f"description is {len(text)} characters — that is a "
-                        "title, not a description of what the reader would "
-                        "have seen")
+        return "warn", (f"description is {len(text)} characters, under "
+                        f"{ALT_TEXT_MIN_CHARS}  [FIX] say what the axes carry "
+                        "and what the data shows  [WHY] that names the figure "
+                        "rather than describing it")
     return True, f"described in {len(text)} characters"
 
 

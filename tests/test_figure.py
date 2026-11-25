@@ -8170,3 +8170,56 @@ def test_contrast_stack_keeps_a_line_at_a_graded_bar_alpha():
     plt.close(fig)
     assert "[0.4, 0.6, 0.8, 1.0]" in detail, detail
     assert ok is False, detail
+
+
+# --- detail strings a reader acts on ----------------------------------------
+
+def test_the_fonts_fix_names_the_action_and_the_reason_follows():
+    """The fix clause held the reason, with the action trailing after a
+    semicolon."""
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.plot([0, 1], [0, 1])
+    with plt.rc_context({"pdf.fonttype": 3, "ps.fonttype": 3}):
+        _, rows = cf.audit(fig)
+    plt.close(fig)
+    detail = next(d for n, _, d in rows if n == "Fonts")
+    fix = detail.split("  [FIX] ", 1)[1].split("  [WHY] ")[0]
+    assert "42" in fix and "eXpress" not in fix, detail
+    assert "eXpress" in detail.split("  [WHY] ", 1)[1], detail
+
+
+@pytest.mark.parametrize("text", [None, "Validation loss"])
+def test_both_alt_text_warnings_name_a_fix_in_plain_words(clean, text):
+    if text:
+        cf.describe(clean, text)
+    _, rows = cf.audit(clean)
+    detail = next(d for n, _, d in rows if n == "Alt text")
+    assert "  [FIX] " in detail, detail
+    assert "discharged" not in detail and "—" not in detail, detail
+
+
+def test_series_color_names_the_panel_and_says_a_shared_finding_once():
+    """Two panels drawing the same pair printed the same two clauses twice,
+    with nothing saying which panel each came from."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6, 2.4), constrained_layout=True)
+    for ax in (a, b):
+        ax.plot([0, 1], [0, 1], color="#0072B2", label="one")
+        ax.plot([0, 1], [1, 0], color="#E69F00", label="two")
+        ax.legend()
+    _, rows = cf.audit(fig)
+    plt.close(fig)
+    detail = next(d for n, _, d in rows if n == "Series color")
+    assert detail.count("ax0, ax1: ") == 1 and "ax0: " not in detail, detail
+    assert "CVD worst" in detail and "normal vision worst" in detail, detail
+
+
+def test_series_color_keeps_findings_that_differ_by_panel_apart():
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6, 2.4), constrained_layout=True)
+    a.plot([0, 1], [0, 1], color="#0072B2")
+    a.plot([0, 1], [1, 0], color="#E69F00")
+    b.plot([0, 1], [0, 1], color="#009E73")
+    b.plot([0, 1], [1, 0], color="#CC79A7")
+    _, rows = cf.audit(fig)
+    plt.close(fig)
+    detail = next(d for n, _, d in rows if n == "Series color")
+    assert "ax0: " in detail and "ax1: " in detail, detail
