@@ -17,6 +17,11 @@ A *gate* is one measurement inside a checker, and a *row* is the triple it
 returns. An *advisory* gate returns `"warn"` at most, which never fails a
 build; `ADVISORY_GATES` names the figure ones.
 
+The tables below use each row's name, which is also its JSON `name` key.
+`report` prints four of them under the label in `GATE_LABELS`: Contrast stack as
+Opacity levels, Banking as Aspect (banking), Form as Chart form, and Identity
+channel as Hue-only identity.
+
 For what to type when a row fails, see [the how-to guides](how-to.md). For why a
 threshold sits where it does, see
 [the figure style guide](style-guide.md).

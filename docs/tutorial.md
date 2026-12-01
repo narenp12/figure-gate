@@ -85,18 +85,18 @@ Composition audit: loss
   [PASS] Clipping           no text past the canvas
   [PASS] Text collision     4 text objects, none overlapping
   [PASS] Text readability   16 strings read clean against their backdrop
-  [PASS] Contrast stack     alpha levels [1.0]
+  [PASS] Opacity levels     alpha levels [1.0]
   [PASS] Mark ratio         nothing to check: fewer than two mark sizes
   [PASS] Overplotting       no scatter overplotting
   [PASS] Axis redundancy    axis furniture not duplicated
   [FAIL] Type size          under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]  [FIX] cut words, do not shrink type
   [PASS] Line weight        2 strokes, thinnest 1.50pt on page (floor 1.0)
-  [PASS] Banking            1 line panel, 3.5x from banked
+  [PASS] Aspect (banking)   1 line panel, 3.5x from banked
   [PASS] Ink coverage       ink fraction: ax0 0.04 (typical 0.02-0.55)
   [PASS] Series color       up to 2 data hues per panel; ax0: CVD worst ... dE 51.4 ...
   [PASS] Dual axis          one data scale per frame
-  [PASS] Form               no pie, no 3D, no truncated bar baseline
-  [PASS] Identity channel   2 series, legend present
+  [PASS] Chart form         no pie, no 3D, no truncated bar baseline
+  [PASS] Hue-only identity  2 series, legend present
   [PASS] Label attribution  nothing to check: no direct labels matched to a series
   [WARN] Style sheet        34 of 40 keys differ from figure.mplstyle: [...]
   [PASS] Contour dash       no auto-dashed negative contours

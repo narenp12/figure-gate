@@ -106,7 +106,7 @@ __all__ = [
     "ALT_TEXT_ATTR", "ALT_TEXT_MIN_CHARS", "describe",
     "ALT_TEXT_KEY_BY_SUFFIX", "ALT_TEXT_KEY_DEFAULT",
     "ALT_TEXT_UNSUPPORTED_SUFFIXES", "alt_metadata", "check_alt_text",
-    "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES",
+    "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES", "GATE_LABELS",
     "audit", "report", "AUDIT_SCHEMA", "audit_json", "self_test_figure",
     "main",
 ]
@@ -6506,6 +6506,10 @@ class Gate(NamedTuple):
     or "warn", and a gate marked `advisory` never returns False. `detail` is
     the text the report prints beside the row.
 
+    `name` is the row's stable id, the first item of every row `audit` returns
+    and the JSON `name` key. `label`, when set, is what `report` prints in its
+    place, for a name a reader cannot decode; empty means print `name`.
+
     `needs` is the part worth having. The gates do not take the same arguments
     - some want the renderer, some the already-drawn canvas, some the page
     scale - and for as long as `audit` spelled each call out by hand, that
@@ -6522,6 +6526,7 @@ class Gate(NamedTuple):
     func: Callable[..., tuple[bool | str, str]]
     advisory: bool = False
     needs: tuple[str, ...] = ()
+    label: str = ""
 
 
 GATES = (
@@ -6529,7 +6534,7 @@ GATES = (
     Gate("Text collision", check_collisions, needs=("r",)),
     Gate("Text readability", check_text_readability,
          needs=("r", "canvas", "scale", "placed_frac", "venue")),
-    Gate("Contrast stack", check_contrast_stack),
+    Gate("Contrast stack", check_contrast_stack, label="Opacity levels"),
     Gate("Mark ratio", check_mark_ratio),
     Gate("Overplotting", check_overplotting, advisory=True),
     Gate("Axis redundancy", check_redundancy, needs=("r",)),
@@ -6537,13 +6542,14 @@ GATES = (
          needs=("r", "scale", "placed_frac", "venue")),
     Gate("Line weight", check_line_weight,
          needs=("scale", "placed_frac", "venue")),
-    Gate("Banking", check_banking, advisory=True),
+    Gate("Banking", check_banking, advisory=True, label="Aspect (banking)"),
     Gate("Ink coverage", check_ink, advisory=True,
          needs=("context_axes", "canvas")),
     Gate("Series color", check_series_color),
     Gate("Dual axis", check_dual_axis),
-    Gate("Form", check_form),
-    Gate("Identity channel", check_identity_channel, advisory=True),
+    Gate("Form", check_form, label="Chart form"),
+    Gate("Identity channel", check_identity_channel, advisory=True,
+         label="Hue-only identity"),
     Gate("Label attribution", check_label_attribution, needs=("r",)),
     Gate("Style sheet", check_style_sheet, advisory=True),
     Gate("Contour dash", check_contour_dash, advisory=True),
@@ -6553,6 +6559,10 @@ GATES = (
 )
 
 ADVISORY_GATES = _advisory_gates()
+
+# The name `report` prints for a row, where a gate sets one. `audit`, the JSON
+# and `suggest_fixes` keep `Gate.name`.
+GATE_LABELS = {gate.name: gate.label for gate in GATES if gate.label}
 
 
 def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
@@ -6688,10 +6698,10 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
                      context_axes=context_axes, venue=venue)
     print(f"\nComposition audit{': ' + name if name else ''}")
     warned = False
-    for label, status, detail in rows:
+    for name, status, detail in rows:
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
         warned = warned or status == "warn"
-        print(f"  [{tag}] {label:<18} {detail}")
+        print(f"  [{tag}] {GATE_LABELS.get(name, name):<18} {detail}")
     verdict = VERDICT_PASS if ok else VERDICT_FAIL
     if ok and warned:
         verdict += VERDICT_ADVISORIES
@@ -6713,7 +6723,11 @@ def _print_suggestions(rows: Sequence[tuple[str, bool | str, str]]) -> None:
         print("  suggest_fixes.py is not importable beside this file, so no "
               "remedies were offered\n")
         return
-    lines = suggest_fixes.format_suggestions(rows, indent="  ")
+    # A vendored `suggest_fixes.py` can predate the `labels` argument.
+    import inspect
+    takes = inspect.signature(suggest_fixes.format_suggestions).parameters
+    extra = {"labels": GATE_LABELS} if "labels" in takes else {}
+    lines = suggest_fixes.format_suggestions(rows, indent="  ", **extra)
     if not lines:
         return
     print("  What to do about the marked rows:")

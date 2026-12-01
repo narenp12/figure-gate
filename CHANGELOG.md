@@ -77,6 +77,10 @@ behind a threshold this project enforces.
   `tests/test_nothing_to_check.py`.
 - `VERDICT_PASS`, `VERDICT_FAIL` and `VERDICT_ADVISORIES` in `check_figure` and
   `check_palette`, and `tests/test_verdict_line.py`.
+- `Gate.label` and `check_figure.GATE_LABELS`: Contrast stack "Opacity
+  levels", Banking "Aspect (banking)", Form "Chart form", Identity channel
+  "Hue-only identity".
+- `suggest_fixes.format_suggestions(..., labels=None)`.
 - `check_figure.STYLE_FOREIGN_DRIFT_FRAC = 0.5` and
   `STYLE_FOREIGN_KEYS_MIN = 2`.
 - `STOCK_LIKE` and `test_style_sheet_warns_only_where_the_style_is_stock_like`
@@ -96,6 +100,10 @@ behind a threshold this project enforces.
   `STYLE_FOREIGN_DRIFT_FRAC` of the sheet's keys differ and at least
   `STYLE_FOREIGN_KEYS_MIN` of those differ from `matplotlib.rcParamsDefault`.
 - `TAUTOLOGICAL` in `tests/test_external_style_corpus.py` holds `Fonts` only.
+- `report` and its suggestions block print `GATE_LABELS` in place of the four
+  names. `audit`, `audit_json` and `suggest` keep the names.
+- `GATES`: the Contrast stack, Banking, Form and Identity channel entries set
+  `label`.
 - `check_type_size`: the floor is `min(TYPE_FLOOR_PT, ceiling)`; text over the
   ceiling fails. A bold, upright, one-lowercase-letter string is held to
   `VENUE_PANEL_LABEL_PT` instead. The over-ceiling `[FIX]` gives the authored
@@ -360,6 +368,12 @@ styles differ on 29 to 37 with 3 to 22 off the defaults; 11 move at most one,
 `axes.prop_cycle`, and cannot be told from stock, so they still warn; the
 project's sheet with two overrides differs on 2. Fonts still fires on all 28:
 its Type 3 warning is a real defect on each, as IEEE PDF eXpress refuses Type 3.
+
+Four row names did not say what they measure: "Contrast stack" counts alpha
+levels, "Banking" is a term from Cleveland, "Form" checks for pies, 3D and cut
+baselines, and "Identity channel" warns when hue alone tells series apart. A
+name is the JSON `name` key and public API, so a rename would break callers;
+the label changes only what `report` prints.
 
 A code review of the invariance round found draw order still deciding pairs.
 Lines that never met passed with blue plotted between orange and green and
