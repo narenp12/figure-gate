@@ -89,7 +89,7 @@ __all__ = [
     "PLACED_FRAC_WARN", "LINE_FLOOR_PT", "FURNITURE_FLOOR_PT",
     "BANKING_SLOPE_MAX", "BANKING_MIN_POINTS",
     "SHARE_SPAN_RATIO_MAX",
-    "STYLE_SHEET", "CONTENT_WIDTH_PT", "VENUE_WIDTH_PT", "VENUE_TYPE_CEILING_PT",
+    "STYLE_SHEET", "STYLE_FOREIGN_DRIFT_FRAC", "STYLE_FOREIGN_KEYS_MIN", "CONTENT_WIDTH_PT", "VENUE_WIDTH_PT", "VENUE_TYPE_CEILING_PT",
     "VENUE_PANEL_LABEL_PT",
     "content_width_pt", "type_ceiling_pt", "x_height_fraction",
     "page_scale", "CONFIG_FILENAMES", "CONFIG_TABLE", "CONFIG_ALIASES",
@@ -508,6 +508,17 @@ SHARE_SPAN_RATIO_MAX = 2.0
 # somewhere else needs a way to say so, and monkeypatching a private function is
 # not one. None means "look beside this script, then in `assets/` next to it".
 STYLE_SHEET = None
+
+# When `check_style_sheet` reads the drift as a different sheet in effect rather
+# than a forgotten or overridden one: at least this share of the sheet's keys
+# differ, and at least `STYLE_FOREIGN_KEYS_MIN` of those sit away from
+# matplotlib's own defaults. Stock matplotlib differs on 34 of the 40 keys with
+# every one at its default; the figure-gate sheet with two keys overridden
+# differs on 2. Of the 28 styles matplotlib 3.10 ships, 17 move 3 to 22 keys
+# off stock and pass; the other 11 move at most one, the colour cycle, which
+# cannot be told from a forgotten sheet, and still warn.
+STYLE_FOREIGN_DRIFT_FRAC = 0.5
+STYLE_FOREIGN_KEYS_MIN = 2
 
 # SET THIS PER PROJECT: the usable width, in points, of the page the figure
 # lands in. Render one page, place a full-width figure, measure it. Within ~5%
@@ -6404,6 +6415,14 @@ def check_alt_text(fig: Figure) -> tuple[bool | str, str]:
     return True, f"described in {len(text)} characters"
 
 
+def _rc_equal(a: Any, b: Any) -> bool:
+    """Two rcParams values compared, a numpy array of comparisons folded."""
+    same = a == b
+    if not isinstance(same, bool):
+        same = bool(getattr(same, "all", lambda: same)())
+    return same
+
+
 def check_style_sheet(fig: Figure) -> tuple[bool | str, str]:
     """Every key in the sheet against the rcParams that are actually in effect.
 
@@ -6448,19 +6467,8 @@ def check_style_sheet(fig: Figure) -> tuple[bool | str, str]:
             named.append(before_comment.split(":", 1)[0].strip())
     dropped = sorted({k for k in named if k in mpl.rcParams
                       and k not in written})
-    drift = []
-    for key, value in written.items():
-        try:
-            same = mpl.rcParams[key] == value
-        except KeyError:
-            continue
-        if not isinstance(same, bool):        # a numpy array of comparisons
-            # B023 reads the lambda as capturing the loop variable late. It is
-            # called on the same line it is built, before the loop advances, so
-            # there is no later binding for it to see.
-            same = bool(getattr(same, "all", lambda: same)())  # noqa: B023
-        if not same:
-            drift.append(key)
+    drift = [key for key, value in written.items()
+             if key in mpl.rcParams and not _rc_equal(mpl.rcParams[key], value)]
     if dropped:
         return "warn", (f"{len(dropped)} keys in {path.name} did not parse and "
                         f"were dropped: {dropped[:5]}"
@@ -6469,6 +6477,14 @@ def check_style_sheet(fig: Figure) -> tuple[bool | str, str]:
                         "in a style sheet")
     if not drift:
         return True, f"all {len(written)} keys match {path.name}"
+    stock = mpl.rcParamsDefault
+    foreign = [k for k in drift if not _rc_equal(mpl.rcParams[k], stock[k])]
+    if (len(drift) >= STYLE_FOREIGN_DRIFT_FRAC * len(written)
+            and len(foreign) >= STYLE_FOREIGN_KEYS_MIN):
+        return True, (NOTHING_TO_CHECK + f"a different sheet is in effect "
+                      f"({len(drift)} of {len(written)} keys differ from "
+                      f"{path.name}, {len(foreign)} set away from matplotlib's "
+                      "defaults)")
     return "warn", (f"{len(drift)} of {len(written)} keys differ from "
                     f"{path.name}: {sorted(drift)[:5]}"
                     f"{' ...' if len(drift) > 5 else ''}  [FIX] the sheet is not "

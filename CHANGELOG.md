@@ -77,6 +77,10 @@ behind a threshold this project enforces.
   `tests/test_nothing_to_check.py`.
 - `VERDICT_PASS`, `VERDICT_FAIL` and `VERDICT_ADVISORIES` in `check_figure` and
   `check_palette`, and `tests/test_verdict_line.py`.
+- `check_figure.STYLE_FOREIGN_DRIFT_FRAC = 0.5` and
+  `STYLE_FOREIGN_KEYS_MIN = 2`.
+- `STOCK_LIKE` and `test_style_sheet_warns_only_where_the_style_is_stock_like`
+  in `tests/test_external_style_corpus.py`.
 
 #### Changed
 
@@ -88,6 +92,10 @@ behind a threshold this project enforces.
 - `check_palette.py`'s failing verdict: `FAILED - fix the marked checks` is
   now `FIX THE MARKED CHECKS`.
 - `docs/gates.md` defines checker, gate, row and advisory gate.
+- `check_style_sheet` passes with `NOTHING_TO_CHECK` when at least
+  `STYLE_FOREIGN_DRIFT_FRAC` of the sheet's keys differ and at least
+  `STYLE_FOREIGN_KEYS_MIN` of those differ from `matplotlib.rcParamsDefault`.
+- `TAUTOLOGICAL` in `tests/test_external_style_corpus.py` holds `Fonts` only.
 - `check_type_size`: the floor is `min(TYPE_FLOOR_PT, ceiling)`; text over the
   ceiling fails. A bold, upright, one-lowercase-letter string is held to
   `VENUE_PANEL_LABEL_PT` instead. The over-ceiling `[FIX]` gives the authored
@@ -344,6 +352,14 @@ verdict changes.
 The two CLIs ended on different words for the same verdict, so a reader moving
 between them, or a CI log grep, had two strings to know. Each file keeps its own
 copy of the wording because they are vendored one at a time.
+
+Style sheet warned on all 28 styles matplotlib 3.10 ships, so off the project's
+sheet it said nothing about the figure. Measured against `figure.mplstyle`'s 40
+keys: stock matplotlib differs on 34, all at matplotlib's defaults; 17 shipped
+styles differ on 29 to 37 with 3 to 22 off the defaults; 11 move at most one,
+`axes.prop_cycle`, and cannot be told from stock, so they still warn; the
+project's sheet with two overrides differs on 2. Fonts still fires on all 28:
+its Type 3 warning is a real defect on each, as IEEE PDF eXpress refuses Type 3.
 
 A code review of the invariance round found draw order still deciding pairs.
 Lines that never met passed with blue plotted between orange and green and

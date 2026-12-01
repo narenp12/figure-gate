@@ -24,12 +24,12 @@ Sequences for Data Visualization*, arXiv:2107.02270). A colour gate that
 rejected any of them would be rejecting the thing it claims to enforce. None is
 rejected, and twenty-one of the twenty-four unlabelled styles are.
 
-The negative result is here too, and it is the sharp one: `Style sheet` and
-`Fonts` fire on 28 styles out of 28. Neither is measuring the figure. The first
-asks whether this project's sheet is in effect, which is a tautology on anyone
-else's, and the second asks for Type 42 embedding, which no stock style sets.
-Both are advisory, both are pinned below by name, and neither should ever be
-quoted as evidence that these gates discriminate.
+The negative result is here too: `Fonts` fires on 28 styles out of 28, because
+it asks for Type 42 embedding, which no stock style sets. `Style sheet` passes,
+marked `nothing to check`, on the 17 styles that move 3 or more of its keys off
+stock, and warns on the 11 that move at most one, the colour cycle, which
+cannot be told from a forgotten sheet. Both are advisory, both are pinned below by name, and
+neither should be quoted as evidence that these gates discriminate.
 """
 
 import functools
@@ -55,7 +55,19 @@ CVD_SAFE = ("tableau-colorblind10", "seaborn-v0_8-colorblind",
 # Rows that fire on every external style because of what they ask, not because
 # of what the style did. Kept as a named set so the sweep's headline number
 # cannot quietly come to rest on them.
-TAUTOLOGICAL = frozenset({"Style sheet", "Fonts"})
+TAUTOLOGICAL = frozenset({"Fonts"})
+
+# Styles that move at most one of `figure.mplstyle`'s keys off stock
+# matplotlib, `axes.prop_cycle` where it is one. To `check_style_sheet` they are
+# a forgotten sheet, and it says so. The rest move 3 to 22 keys and read as a
+# different sheet in effect. The three private styles are listed by
+# `plt.style.available` on matplotlib 3.8.
+STOCK_LIKE = frozenset({
+    "_classic_test_patch", "_mpl-gallery", "_mpl-gallery-nogrid",
+    "fast", "petroff6", "petroff8", "petroff10", "seaborn-v0_8-bright",
+    "seaborn-v0_8-colorblind", "seaborn-v0_8-dark-palette",
+    "seaborn-v0_8-deep", "seaborn-v0_8-muted", "seaborn-v0_8-pastel",
+    "tableau-colorblind10"})
 
 DESCRIPTION = (
     "Three series plotted against a shared horizontal scale, drawn to compare "
@@ -241,18 +253,15 @@ def test_the_colour_gate_rejects_most_of_the_unlabelled_class():
         "the three -- but a growing list means the floor has slipped")
 
 
-def test_two_gates_fire_on_every_external_style_and_measure_nothing():
+def test_fonts_fires_on_every_external_style_and_measures_nothing():
     """The negative result, pinned so it cannot be quoted as a success.
 
-    `Style sheet` asks whether this project's sheet is the one in effect. On
-    anyone else's sheet the answer is no, always, and the row carries no
-    information about the figure. `Fonts` asks for Type 42 embedding, which no
-    stock style sets. Both are advisory and both are correct to exist; neither
-    belongs in a count of how well these gates discriminate.
+    `Fonts` asks for Type 42 embedding, which no stock style sets. It is
+    advisory and correct to exist; it does not belong in a count of how well
+    these gates discriminate.
 
-    Asserted as an equality, not a floor: if either of these ever stops firing
-    on all 28, it has started depending on something and the sentence above is
-    wrong.
+    Asserted as an equality, not a floor: if it ever stops firing on all 28, it
+    has started depending on something and the sentence above is wrong.
     """
     styles = set(external_styles())
     for gate in sorted(TAUTOLOGICAL):
@@ -264,6 +273,16 @@ def test_two_gates_fire_on_every_external_style_and_measure_nothing():
             f"{gate} now hard-fails an external style. A row that fires on "
             "every sheet that is not this project's cannot be one that gates a "
             "build")
+
+
+def test_style_sheet_warns_only_where_the_style_is_stock_like():
+    """A sheet that moves at most the colour cycle is stock matplotlib to this
+    gate, so it warns as for a forgotten `plt.style.use`. Every other shipped
+    style passes, marked `nothing to check`. Exact on the installed set: the
+    Petroff cycles arrived in matplotlib 3.10."""
+    styles = set(external_styles())
+    assert fired("Style sheet") == STOCK_LIKE & styles
+    assert not fired("Style sheet", hard_only=True)
 
 
 def test_the_gates_that_fire_selectively_fire_for_a_stated_reason():

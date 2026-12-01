@@ -53,7 +53,7 @@ string counts the top-level panels first and the child axes after them.
 | Form | none | pie, 3D, or bars on a truncated baseline, whether drawn by the bar helper or built by hand from plain rectangles. Bars that each carry their own offset have no shared baseline and are not judged here |
 | Identity channel | none | two or more series, no legend and no text in the axes *(advisory)* |
 | Label attribution | `LABEL_MARGIN = 2.0` | a label's nearest rival series, line or scatter or filled region, is closer than 2x its distance to the one it names |
-| Style sheet | 40 keys | the rcParams in effect differ from `figure.mplstyle`, or no sheet was found to compare against *(advisory)* |
+| Style sheet | 40 keys; `STYLE_FOREIGN_DRIFT_FRAC = 0.5`, `STYLE_FOREIGN_KEYS_MIN = 2` | the rcParams in effect differ from `figure.mplstyle`, or no sheet was found to compare against. Passes as `nothing to check:` when at least half the keys differ and at least 2 of those sit off matplotlib's defaults: a different sheet is in effect *(advisory)* |
 | Contour dash | none | a signed contour set dashes its negative levels *(advisory)* |
 | Colormap kind | `CMAP_BACKTRAVEL_MAX = 0.02` | a colormap classifies `misc`: its lightness reverses, or its span is flat, or its halves are monotone and its ends match neither cyclic nor diverging. Also when a qualitative map's levels fail all-pairs separation, and when a panel's series colours are `RAMP_MIN_STEPS = 3` or more evenly spaced samples of such a map, sampled in code rather than handed to an artist |
 | Fonts | Type 42 | PDF or PS export would embed Type 3, or no named typeface resolves *(advisory)* |
@@ -113,7 +113,8 @@ because a remedy answers the question a gate asks when it runs.
 
 Six passing details open with `nothing to check:` when the figure holds nothing
 the row reads: Mark ratio, Series color, Identity channel, Label attribution,
-Banking and Colormap kind. The status stays `True`; the prefix, `NOTHING_TO_CHECK`,
+Banking and Colormap kind. Style sheet does too when a different sheet is in
+effect. The status stays `True`; the prefix, `NOTHING_TO_CHECK`,
 says the PASS is not evidence about the figure.
 
 ## Palette gates

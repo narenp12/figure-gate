@@ -68,3 +68,36 @@ def test_a_marked_row_gets_no_remedy():
     rows = [(n, s, d) for n, (s, d) in _rows(_empty()).items()]
     assert [n for n, _ in sf.suggest(rows)
             if n in ROWS] == []
+
+
+def _style_row(setup):
+    import matplotlib as mpl
+    fig, _ax = plt.subplots(figsize=(3, 2))
+    try:
+        with mpl.rc_context():
+            mpl.rcdefaults()
+            setup(mpl)
+            return cf.check_style_sheet(fig)
+    finally:
+        plt.close(fig)
+
+
+def test_a_different_sheet_in_effect_is_nothing_to_check():
+    status, detail = _style_row(lambda mpl: plt.style.use("ggplot"))
+    assert status is True, detail
+    assert detail.startswith(cf.NOTHING_TO_CHECK + "a different sheet"), detail
+
+
+def test_a_forgotten_sheet_still_warns():
+    status, detail = _style_row(lambda mpl: None)
+    assert status == "warn", detail
+    assert not detail.startswith(cf.NOTHING_TO_CHECK), detail
+
+
+def test_an_override_on_this_sheet_still_warns():
+    def setup(mpl):
+        plt.style.use(str(cf._style_sheet()))
+        mpl.rcParams["lines.linewidth"] = 3.0
+        mpl.rcParams["axes.grid"] = not mpl.rcParams["axes.grid"]
+    status, detail = _style_row(setup)
+    assert status == "warn", detail
