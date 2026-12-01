@@ -75,7 +75,7 @@ if TYPE_CHECKING:
 # comparing, which turns a break into a silent one. That is the opposite of what
 # the list is for, so completeness here is load-bearing rather than tidy.
 __all__ = [
-    "DID_NOT_RUN", "GATE_RAISED",
+    "DID_NOT_RUN", "GATE_RAISED", "NOTHING_TO_CHECK",
     "MEASURE_DPI", "METRIC_RC_KEYS", "DRAW_RC_ATTR", "MARK_RATIO_MAX",
     "ALPHA_RAMP_MIN_STEPS", "MARK_ORNAMENT_GAP", "ALPHA_LEVELS_MAX",
     "OPAQUE_ALPHA_MIN", "INK_DELTA_MIN", "OVERPLOT_THRESHOLD",
@@ -150,6 +150,12 @@ DID_NOT_RUN = "did not run: "
 # The opening of a row whose gate raised. `suggest_fixes` skips it the way it
 # skips `DID_NOT_RUN`: the gate measured nothing about the figure.
 GATE_RAISED = "gate raised "
+
+# The opening of a passing row whose gate found nothing in the figure it reads:
+# no colormapped artist, no line panel, fewer than two mark sizes. The status
+# stays `True`, so a build is not failed by an absence, but the detail says the
+# PASS is not evidence about the figure.
+NOTHING_TO_CHECK = "nothing to check: "
 
 # The resolution every pixel measurement in this file is taken at, regardless of
 # what the figure was authored at.
@@ -2488,7 +2494,7 @@ def check_mark_ratio(fig: Figure) -> tuple[bool | str, str]:
         if worst is None or ratio > worst[0]:
             worst = (ratio, sizes[0], sizes[-1], sizes[-1] / sizes[-2])
     if worst is None:
-        return True, "fewer than two mark sizes"
+        return True, NOTHING_TO_CHECK + "fewer than two mark sizes"
     ratio, lo, hi, gap = worst
     if ratio <= MARK_RATIO_MAX:
         fix = ""
@@ -4396,7 +4402,7 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
     artists_by_ax = _data_artists_by_axes(fig)
     by_ax = {ax: _flatten(artists) for ax, artists in artists_by_ax.items()}
     if not by_ax:
-        return True, "no categorical series colors"
+        return True, NOTHING_TO_CHECK + "no categorical series colors"
 
     fails: list[str] = []
     notes: list[str] = []
@@ -4474,6 +4480,8 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
         return "warn", (DID_NOT_RUN + f"{head}; " + "; ".join(notes)
                         + "  [FIX] copy check_palette.py in beside it, or "
                         "install the package")
+    if max_per_panel < 2 and not notes:
+        return True, NOTHING_TO_CHECK + f"{head}, so no pair to separate"
     return True, f"{head}; " + ("; ".join(notes) if notes else "nothing to compare")
 
 
@@ -4746,7 +4754,7 @@ def check_identity_channel(fig: Figure) -> tuple[bool | str, str]:
     """
     labeled = {h for h, label in _data_colors(fig) if label}
     if len(labeled) < 2:
-        return True, "fewer than two identified series"
+        return True, NOTHING_TO_CHECK + "fewer than two identified series"
     panels = _all_axes(fig)
     if (any(f.legends for f in _all_figures(fig))
             or any(ax.get_legend() is not None for ax in panels)):
@@ -5208,7 +5216,7 @@ def check_label_attribution(fig: Figure, r: Any) -> tuple[bool | str, str]:
                 bad.append(f"{str(t.get_text())[:22]!r} is {d_own:.0f}px from "
                            f"its own curve and {d_other:.0f}px from another")
     if not checked:
-        return True, "no direct labels matched to a series"
+        return True, NOTHING_TO_CHECK + "no direct labels matched to a series"
     if not bad:
         return True, f"{checked} direct label{'s' if checked != 1 else ''}, "\
                      f"each nearest the curve it names"
@@ -5882,7 +5890,7 @@ def check_banking(fig: Figure) -> tuple[bool | str, str]:
         bad.append(f"ax{i} banking wants the panel {by:.3g}x "
                    + ("taller" if factor > 1 else "wider"))
     if not seen:
-        return True, "no line panel whose aspect encodes a rate"
+        return True, NOTHING_TO_CHECK + "no line panel whose aspect encodes a rate"
     if not bad:
         lo, hi = f"{min(seen):.2g}", f"{max(seen):.2g}"
         return True, (f"{len(seen)} line panel"
@@ -6107,7 +6115,7 @@ def check_colormap(fig: Figure) -> tuple[bool | str, str]:
     if not seen:
         if fails:
             return False, "; ".join(fails)
-        return True, "no colormapped artists"
+        return True, NOTHING_TO_CHECK + "no colormapped artists"
 
     for name, cmap in sorted(seen.items()):
         if cmap.N < cp.CMAP_QUALITATIVE_N:

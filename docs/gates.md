@@ -106,6 +106,11 @@ classify with.
 That prefix is `DID_NOT_RUN`. A row carrying it gets no remedy from `suggest`,
 because a remedy answers the question a gate asks when it runs.
 
+Six passing details open with `nothing to check:` when the figure holds nothing
+the row reads: Mark ratio, Series color, Identity channel, Label attribution,
+Banking and Colormap kind. The status stays `True`; the prefix, `NOTHING_TO_CHECK`,
+says the PASS is not evidence about the figure.
+
 ## Palette gates
 
 `check_palette.py` takes hex strings on the command line or through `check()`,

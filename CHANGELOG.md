@@ -73,9 +73,14 @@ behind a threshold this project enforces.
 - `EXTERNAL_CLAIMS["a truncated-axis rule that ignores the mark"]`, and
   Tonglet et al. (2025) in the `choosing-a-form.md` References.
 - `RETRACTED_CLAIMS["a stated size for the test suite"]`.
+- `check_figure.NOTHING_TO_CHECK = "nothing to check: "`, and
+  `tests/test_nothing_to_check.py`.
 
 #### Changed
 
+- A passing detail opens with `NOTHING_TO_CHECK` in Mark ratio, Series color,
+  Identity channel, Label attribution, Banking and Colormap kind when the
+  figure holds nothing the row reads. Status is unchanged.
 - `check_type_size`: the floor is `min(TYPE_FLOOR_PT, ceiling)`; text over the
   ceiling fails. A bold, upright, one-lowercase-letter string is held to
   `VENUE_PANEL_LABEL_PT` instead. The over-ceiling `[FIX]` gives the authored
@@ -321,6 +326,13 @@ behind a threshold this project enforces.
   `docs/design.md`.
 
 ### Why it changed
+
+A PASS row read as evidence when the row had measured nothing. Over the 25
+corpus figures, `make sweep` counts those passes at Colormap kind 20, Mark ratio
+19, Label attribution 17, Banking 15, Identity channel 15 and Series color 11.
+`audit_json` callers could not tell either case from the status. The prefix
+follows `DID_NOT_RUN`, so the JSON shape is unchanged; the sweep records 0
+verdict changes.
 
 A code review of the invariance round found draw order still deciding pairs.
 Lines that never met passed with blue plotted between orange and green and

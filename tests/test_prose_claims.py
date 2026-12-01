@@ -897,6 +897,8 @@ UNRESOLVED_SPANS = {
                         "these modules, not the literals inside them",
     "did not run:": "the prefix DID_NOT_RUN holds, quoted so the page shows "
                     "what a detail actually reads; a string, not a name",
+    "nothing to check:": "the prefix NOTHING_TO_CHECK holds, quoted for the "
+                         "same reason as `did not run:`",
     "[tool.figure-gate]": "the TOML table the same keys live under in a "
                           "pyproject.toml; a table header, not a Python name",
     "geometry": "a LaTeX package, named where the guide explains how to read a "

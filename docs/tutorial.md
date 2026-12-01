@@ -86,7 +86,7 @@ Composition audit: loss
   [PASS] Text collision     4 text objects, none overlapping
   [PASS] Text readability   16 strings read clean against their backdrop
   [PASS] Contrast stack     alpha levels [1.0]
-  [PASS] Mark ratio         fewer than two mark sizes
+  [PASS] Mark ratio         nothing to check: fewer than two mark sizes
   [PASS] Overplotting       no scatter overplotting
   [PASS] Axis redundancy    axis furniture not duplicated
   [FAIL] Type size          under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]  [FIX] cut words, do not shrink type
@@ -97,10 +97,10 @@ Composition audit: loss
   [PASS] Dual axis          one data scale per frame
   [PASS] Form               no pie, no 3D, no truncated bar baseline
   [PASS] Identity channel   2 series, legend present
-  [PASS] Label attribution  no direct labels matched to a series
+  [PASS] Label attribution  nothing to check: no direct labels matched to a series
   [WARN] Style sheet        34 of 40 keys differ from figure.mplstyle: [...]
   [PASS] Contour dash       no auto-dashed negative contours
-  [PASS] Colormap kind      no colormapped artists
+  [PASS] Colormap kind      nothing to check: no colormapped artists
   [WARN] Fonts              pdf.fonttype and ps.fonttype = 3 (Type 3)  [FIX] ...
   [WARN] Alt text           no description attached  [FIX] ...
 

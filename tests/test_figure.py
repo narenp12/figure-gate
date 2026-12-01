@@ -5306,7 +5306,7 @@ def test_a_figure_with_no_colormapped_artist_says_so_and_passes():
     finally:
         plt.close(fig)
     assert ok is True
-    assert detail == "no colormapped artists"
+    assert detail == cf.NOTHING_TO_CHECK + "no colormapped artists"
 
 
 def test_matplotlib_still_names_an_author_built_colormap_something_we_skip():
@@ -5369,7 +5369,7 @@ def test_a_contour_given_explicit_colors_is_not_read_as_a_colormap():
     finally:
         plt.close(fig)
     assert ok is True
-    assert detail == "no colormapped artists"
+    assert detail == cf.NOTHING_TO_CHECK + "no colormapped artists"
 
 
 def test_an_unmapped_scatter_is_not_gated_against_a_ramp_it_never_used():
@@ -5379,7 +5379,7 @@ def test_an_unmapped_scatter_is_not_gated_against_a_ramp_it_never_used():
     try:
         assert art.get_cmap() is not None
         assert art.get_array() is None
-        assert cf.check_colormap(fig) == (True, "no colormapped artists")
+        assert cf.check_colormap(fig) == (True, cf.NOTHING_TO_CHECK + "no colormapped artists")
     finally:
         plt.close(fig)
 
@@ -7162,7 +7162,7 @@ def test_banking_drops_a_level_line_whatever_its_float_noise(sd):
     fig = _level(sd)
     status = cf.check_banking(fig)
     plt.close(fig)
-    assert status == (True, "no line panel whose aspect encodes a rate"), status
+    assert status == (True, cf.NOTHING_TO_CHECK + "no line panel whose aspect encodes a rate"), status
 
 
 def test_banking_keeps_a_line_whose_rise_is_wider_than_its_stroke():
@@ -7174,7 +7174,7 @@ def test_banking_keeps_a_line_whose_rise_is_wider_than_its_stroke():
         verdicts[lw] = cf.check_banking(fig)[1]
         plt.close(fig)
     assert verdicts[0.5].startswith("1 line panel"), verdicts
-    assert verdicts[4.0] == "no line panel whose aspect encodes a rate", verdicts
+    assert verdicts[4.0] == cf.NOTHING_TO_CHECK + "no line panel whose aspect encodes a rate", verdicts
 
 # --- matplotlib behaviours the third round leaned on --------------------------
 #
