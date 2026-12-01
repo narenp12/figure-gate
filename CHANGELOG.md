@@ -75,12 +75,19 @@ behind a threshold this project enforces.
 - `RETRACTED_CLAIMS["a stated size for the test suite"]`.
 - `check_figure.NOTHING_TO_CHECK = "nothing to check: "`, and
   `tests/test_nothing_to_check.py`.
+- `VERDICT_PASS`, `VERDICT_FAIL` and `VERDICT_ADVISORIES` in `check_figure` and
+  `check_palette`, and `tests/test_verdict_line.py`.
 
 #### Changed
 
 - A passing detail opens with `NOTHING_TO_CHECK` in Mark ratio, Series color,
   Identity channel, Label attribution, Banking and Colormap kind when the
   figure holds nothing the row reads. Status is unchanged.
+- `report`'s verdict line: `COMPOSED` is now `ALL CHECKS PASS`, and
+  `(with advisories)` is now `(with advisories - act on the WARN rows)`.
+- `check_palette.py`'s failing verdict: `FAILED - fix the marked checks` is
+  now `FIX THE MARKED CHECKS`.
+- `docs/gates.md` defines checker, gate, row and advisory gate.
 - `check_type_size`: the floor is `min(TYPE_FLOOR_PT, ceiling)`; text over the
   ceiling fails. A bold, upright, one-lowercase-letter string is held to
   `VENUE_PANEL_LABEL_PT` instead. The over-ceiling `[FIX]` gives the authored
@@ -333,6 +340,10 @@ corpus figures, `make sweep` counts those passes at Colormap kind 20, Mark ratio
 `audit_json` callers could not tell either case from the status. The prefix
 follows `DID_NOT_RUN`, so the JSON shape is unchanged; the sweep records 0
 verdict changes.
+
+The two CLIs ended on different words for the same verdict, so a reader moving
+between them, or a CI log grep, had two strings to know. Each file keeps its own
+copy of the wording because they are vendored one at a time.
 
 A code review of the invariance round found draw order still deciding pairs.
 Lines that never met passed with blue plotted between orange and green and

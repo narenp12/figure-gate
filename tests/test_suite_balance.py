@@ -52,6 +52,7 @@ GATE = {
     "test_style_sheet",               # the sheet applies and the gate sees it
     "test_suggest_fixes",             # the advice attached to a failing row
     "test_nothing_to_check",          # a PASS that measured nothing says so
+    "test_verdict_line",              # both CLIs end on one wording
     "test_audit_api",                 # the shape callers unpack
     "test_thresholds_are_constants",  # the AST sweep over both modules
     "test_example",                   # demo and gallery, through their own gates

@@ -76,6 +76,7 @@ if TYPE_CHECKING:
 # the list is for, so completeness here is load-bearing rather than tidy.
 __all__ = [
     "DID_NOT_RUN", "GATE_RAISED", "NOTHING_TO_CHECK",
+    "VERDICT_PASS", "VERDICT_FAIL", "VERDICT_ADVISORIES",
     "MEASURE_DPI", "METRIC_RC_KEYS", "DRAW_RC_ATTR", "MARK_RATIO_MAX",
     "ALPHA_RAMP_MIN_STEPS", "MARK_ORNAMENT_GAP", "ALPHA_LEVELS_MAX",
     "OPAQUE_ALPHA_MIN", "INK_DELTA_MIN", "OVERPLOT_THRESHOLD",
@@ -156,6 +157,13 @@ GATE_RAISED = "gate raised "
 # stays `True`, so a build is not failed by an absence, but the detail says the
 # PASS is not evidence about the figure.
 NOTHING_TO_CHECK = "nothing to check: "
+
+# The last line both CLIs print. Written out in each file rather than imported,
+# for the reason `DID_NOT_RUN` gives: these files are vendored one at a time.
+# `tests/test_verdict_line.py` holds the two copies equal.
+VERDICT_PASS = "ALL CHECKS PASS"
+VERDICT_FAIL = "FIX THE MARKED CHECKS"
+VERDICT_ADVISORIES = " (with advisories - act on the WARN rows)"
 
 # The resolution every pixel measurement in this file is taken at, regardless of
 # what the figure was authored at.
@@ -6632,7 +6640,7 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
     """`audit()`, printed. Returns the same `ok` bool and nothing else.
 
     The arguments are `audit`'s, plus `name` for the heading. Advisory rows
-    print as WARN and do not change the verdict, so a figure can be COMPOSED
+    print as WARN and do not change the verdict, so a figure can pass
     with advisories; only a hard FAIL makes this return False.
 
     `suggest=True` prints what `suggest_fixes.py` has to offer for the marked
@@ -6668,9 +6676,9 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
         warned = warned or status == "warn"
         print(f"  [{tag}] {label:<18} {detail}")
-    verdict = "COMPOSED" if ok else "FIX THE MARKED CHECKS"
+    verdict = VERDICT_PASS if ok else VERDICT_FAIL
     if ok and warned:
-        verdict += " (with advisories)"
+        verdict += VERDICT_ADVISORIES
     print(f"\n  -> {verdict}\n")
     if suggest:
         _print_suggestions(rows)

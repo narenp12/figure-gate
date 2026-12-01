@@ -20,7 +20,7 @@ def test_the_example_runs_and_passes_its_own_gates(tmp_path):
     result = subprocess.run([sys.executable, str(DEMO), str(tmp_path)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "COMPOSED" in result.stdout
+    assert "ALL CHECKS PASS" in result.stdout
     assert (tmp_path / "demo.png").is_file(), result.stdout
 
 

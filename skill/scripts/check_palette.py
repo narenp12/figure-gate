@@ -39,6 +39,7 @@ from collections.abc import Collection, Sequence
 # comparing, which turns a break into a silent one. That is the opposite of what
 # the list is for, so completeness here is load-bearing rather than tidy.
 __all__ = [
+    "VERDICT_PASS", "VERDICT_FAIL", "VERDICT_ADVISORIES",
     "hex_to_linear", "linear_to_oklab", "linear_to_cam02ucs",
     "relative_luminance", "contrast", "CVD", "BRETTEL_TRITAN", "simulate",
     "MACHADO",
@@ -51,6 +52,13 @@ __all__ = [
     "ORDINAL_LIGHT_END_CONTRAST_MIN", "ORDINAL_STEP_RATIO_MAX",
     "pair_separation", "check", "AUDIT_SCHEMA", "check_json", "main",
 ]
+
+# The last line both CLIs print, a copy of `check_figure`'s: this file imports
+# nothing outside the standard library. `tests/test_verdict_line.py` holds the
+# two copies equal.
+VERDICT_PASS = "ALL CHECKS PASS"
+VERDICT_FAIL = "FIX THE MARKED CHECKS"
+VERDICT_ADVISORIES = " (with advisories - act on the WARN rows)"
 
 # --- color conversion -------------------------------------------------------
 
@@ -1112,9 +1120,9 @@ def main() -> None:
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
         warned = warned or status == "warn"
         print(f"  [{tag}] {name:<{width}} {detail}")
-    verdict = "ALL CHECKS PASS" if ok else "FAILED - fix the marked checks"
+    verdict = VERDICT_PASS if ok else VERDICT_FAIL
     if ok and warned:
-        verdict += " (with advisories - act on the WARN rows)"
+        verdict += VERDICT_ADVISORIES
     print(f"\n  -> {verdict}\n")
     raise SystemExit(0 if ok else 1)
 

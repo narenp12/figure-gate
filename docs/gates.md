@@ -12,6 +12,11 @@ measures against, and what makes it fail.
 returns the same shape for a palette. Each row is a
 `(name, status, detail)` triple, and `status` is `True`, `False`, or `"warn"`.
 
+A *checker* is one of the two scripts, `check_figure.py` and `check_palette.py`.
+A *gate* is one measurement inside a checker, and a *row* is the triple it
+returns. An *advisory* gate returns `"warn"` at most, which never fails a
+build; `ADVISORY_GATES` names the figure ones.
+
 For what to type when a row fails, see [the how-to guides](how-to.md). For why a
 threshold sits where it does, see
 [the figure style guide](style-guide.md).

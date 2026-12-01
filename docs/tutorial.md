@@ -197,10 +197,10 @@ Run it again:
 ```text
   [PASS] Alt text           described in 173 characters
 
-  -> COMPOSED
+  -> ALL CHECKS PASS
 ```
 
-`COMPOSED` is the passing verdict. Every row passes.
+`ALL CHECKS PASS` is the passing verdict. Every row passes.
 
 ## Step 6: Place the figure on a page
 
@@ -250,7 +250,7 @@ Composition audit: loss
   [PASS] Type size          smallest 9.5pt on page (floor 6.0)
   [PASS] Line weight        2 strokes, thinnest 1.60pt on page (floor 1.0)
   ...
-  -> COMPOSED
+  -> ALL CHECKS PASS
 ```
 
 The figure passes at the size it will print.
