@@ -1401,6 +1401,17 @@ RETRACTED_CLAIMS = {
                "puts one unit at two theoretical JNDs",
         "retracted": "2026-10-20",
     },
+    "position carrying no zero obligation": {
+        "pattern": r"length needs (a )?zero,? (and )?position does not|position,? (which )?carries no zero",
+        "instead": "a cut axis draws no false ratio under a point, and still "
+                   "sets how large a difference looks",
+        "why": "Correll, Bertini & Franconeri found truncation raised rated "
+               "severity for lines as for bars, and reject 'every axis needs "
+               "zero' only because the range is the designer's choice. "
+               "Quoted in EXTERNAL_CLAIMS under 'truncation inflates bars "
+               "and lines alike'",
+        "retracted": "2026-12-02",
+    },
     "a stated size for the test suite": {
         "pattern": r"suite is \d[\d,]* tests",
         "instead": "each check has a test asserting it catches a figure with "
@@ -1874,6 +1885,25 @@ EXTERNAL_CLAIMS = {
         "quote": "A visualization has a truncated axis if one or more of its "
                  "sorted vertical axes start with a numerical value strictly "
                  "higher than 0.",
+    },
+    "truncation inflates bars and lines alike": {
+        "document": "choosing-a-form.md",
+        "anchor": "found no effect of bar versus line on that rating (39 "
+                  "participants analysed)",
+        "source": "Correll, Bertini & Franconeri, Truncating the Y-Axis: "
+                  "Threat or Menace?, arXiv:1907.02035v2, 2019, sections "
+                  "3.1.3 and 4",
+        "doi": "10.48550/arXiv.1907.02035",
+        "verified": "2026-12-02",
+        "quote": "We recruited 40 participants for this task ... The data from "
+                 "this participant was excluded from our analysis. ... "
+                 "increased y-axis truncation results in increased perceived "
+                 "severity (F(2,76)=89, p<0.0001) ... There was no significant "
+                 "effect of visualization design on perceived effect size "
+                 "(F(1,38)=0.5, p=0.50). ... However, we resist the "
+                 "interpretation of our experimental results to mean that, as "
+                 "Huff suggests, all charts with quantitative axes should "
+                 "include 0.",
     },
     "graphical perception ordering": {
         "document": "choosing-a-form.md",

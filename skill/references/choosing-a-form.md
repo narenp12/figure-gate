@@ -90,18 +90,28 @@ It is also ambiguous by construction: nothing on the figure says whether the
 whisker is an SD, an SE, or a CI. Draw the points, or draw a dot with an
 interval.
 
-## Baselines: length needs zero, position does not
+## Baselines: bars need zero, and no axis range is neutral
 
 **A bar encodes its value as length, so its baseline must be zero.** Cut the
 axis and every ratio on the chart is misstated. Bars at 101 and 108 drawn from a
 baseline of 100 draw one bar eight times the length of the other, for values
-7% apart. It is one of the three form errors `check_figure.py` fails.
+7% apart. It is one of the three form errors `check_figure.py` fails. The rule
+rests on that arithmetic, not on a measured difference between readers of bars
+and readers of lines.
 
 **When the baseline is not meaningful, change the form.** A Cleveland dot plot
-encodes the value as position, which carries no zero obligation, so the axis can
-start wherever the data lives. Put categories on the vertical axis and sort them
-by value rather than alphabetically. Sorting is free, and it turns "find the
-biggest" from a scan into a glance.
+encodes the value as position, so a cut axis draws no false ratio and the axis
+can start where the data lives. Put categories on the vertical axis and sort
+them by value rather than alphabetically. Sorting is free, and it turns "find
+the biggest" from a scan into a glance.
+
+**A dot plot still does not make the range neutral.** Correll, Bertini &
+Franconeri (2019, Experiment One) found that a higher axis start raised how
+severe readers rated a difference, and found no effect of bar versus line on
+that rating (39 participants analysed). A null at that size does not show the
+two forms are equivalent. The authors reject reading their result as "every
+axis needs zero": the range sets how large a difference looks, so choose it for
+the size of effect that matters in the domain.
 
 A log axis has the same constraint as a cut bar baseline: it cannot contain
 zero, so it cannot carry a bar. Use points, and say in the caption that the
@@ -312,6 +322,9 @@ the median slope needed a cull to read it as banked; arc length needs none.
   the experiments behind banking to 45°.
 - Cleveland, W. S. (1993). *Visualizing Data.* Dot plots, Trellis display,
   banking.
+- Correll, M., Bertini, E. & Franconeri, S. (2019). Truncating the y-axis:
+  threat or menace? arXiv:1907.02035v2. doi:10.48550/arXiv.1907.02035. Axis
+  truncation and perceived effect size in bars and lines.
 - Heer, J. & Agrawala, M. (2006). Multi-scale banking to 45 degrees. *IEEE
   Transactions on Visualization and Computer Graphics* 12(5), 701-708.
   doi:10.1109/TVCG.2006.163. The "slopeless lines" the gate drops, and the

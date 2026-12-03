@@ -85,6 +85,9 @@ behind a threshold this project enforces.
   `STYLE_FOREIGN_KEYS_MIN = 2`.
 - `STOCK_LIKE` and `test_style_sheet_warns_only_where_the_style_is_stock_like`
   in `tests/test_external_style_corpus.py`.
+- `EXTERNAL_CLAIMS["truncation inflates bars and lines alike"]`,
+  `RETRACTED_CLAIMS["position carrying no zero obligation"]`, and Correll et
+  al. (2019) in the `choosing-a-form.md` References.
 
 #### Changed
 
@@ -342,6 +345,9 @@ behind a threshold this project enforces.
   "Running things" names what CI's `test` matrix installs and how to run a test
   on matplotlib 3.8.4. The release steps add the local-tag trap in
   `make audit-api` and a Zenodo check.
+- `choosing-a-form.md` Baselines: the heading is "bars need zero, and no axis
+  range is neutral"; a paragraph reports Correll et al.'s Experiment One.
+  `SKILL.md`'s dot-plot reason is the misstated ratio.
 
 #### Removed
 
@@ -815,6 +821,13 @@ The stated suite size moved with every added test and every new backticked
 span, so most changes also edited `docs/design.md`. The defect the count
 caught, a test file dropped at collection by a module-level
 `pytest.importorskip`, is now tested directly.
+
+"Position does not need zero" overstated the evidence. Correll, Bertini and
+Franconeri found that truncation raised rated severity and found no effect of
+bar versus line on it (39 participants analysed), so position escapes the false
+ratio and not the magnification. Their null at that size is not equivalence,
+and they reject "every axis needs zero", so the bar rule stays and rests on the
+ratio arithmetic.
 
 ## 0.10.0 — 2026-09-30
 
