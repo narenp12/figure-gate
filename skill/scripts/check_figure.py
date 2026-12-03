@@ -539,7 +539,7 @@ CONTENT_WIDTH_PT = None
 # general answer and it is also the step people skip, so the common cases are
 # here already. Pass one as `venue=` rather than editing CONTENT_WIDTH_PT.
 #
-# The six rows tagged TL2026 were measured rather than copied, on TeX Live 2026
+# The nine rows tagged TL2026 were measured rather than copied, on TeX Live 2026
 # (pdfTeX 3.141592653-2.6-1.40.29), by typesetting an empty document in the
 # class and reading the log:
 #
@@ -567,7 +567,7 @@ VENUE_WIDTH_PT = {
     "nature-column": 252.28,       # single column, 89mm
     "article-letter": 345.0,       # \textwidth, article 10pt letterpaper
     "article-a4": 418.25,          # \textwidth, article 10pt a4paper
-    # TL2026, measured. amsart and siam are one-column classes, so their
+    # TL2026, measured. amsart, siam and llncs are one-column classes, so their
     # \columnwidth is the same number and is not listed twice.
     "amsart": 360.0,               # \textwidth, amsart 2020/05/29 v2.20.6
     "siam": 370.38,                # \textwidth, siamart220329 2022/03/29 v1.4.4
@@ -575,6 +575,9 @@ VENUE_WIDTH_PT = {
     "revtex-column": 246.0,        # \columnwidth, same run: APS reprint is two-column
     "beamer-43": 307.29,           # \textwidth, beamer 2026/01/22 v3.77 (128x96mm)
     "beamer-169": 398.34,          # \textwidth, same class [aspectratio=169]
+    "elsarticle": 522.0,           # \textwidth, elsarticle 2026/01/09 3.5 [5p]
+    "elsarticle-column": 252.0,    # \columnwidth, same run: 5p is two-column
+    "llncs": 347.12,               # \textwidth, llncs 2025/02/25 v2.26
 }
 
 # Published maxima for text in a figure, by `VENUE_WIDTH_PT` key. Nature:

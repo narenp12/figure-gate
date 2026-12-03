@@ -30,7 +30,7 @@ CLI_TEXT = (DOCS / "cli.md").read_text(encoding="utf-8")
 
 # Counts the pages write in words. A `KeyError` is one that moved.
 WORDS = {8: "eight", 9: "nine", 10: "ten", 11: "Eleven", 12: "twelve",
-         18: "eighteen"}
+         21: "twenty-one"}
 
 
 def table_rows():

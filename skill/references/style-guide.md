@@ -628,7 +628,7 @@ the right move is to change the placement or the figure, not to shrink the type
 further.
 
 Set `CONTENT_WIDTH_PT` once in `check_figure.py`, or pass `venue=` for one of
-the eighteen the table already knows (`python check_figure.py --venues`). A
+the twenty-one the table already knows (`python check_figure.py --venues`). A
 project with more than one author writes either one in a `figure-gate.toml` and
 calls `load_config` instead, so the build and every author read the same number.
 The script derives the scale per figure and fails any string that lands under

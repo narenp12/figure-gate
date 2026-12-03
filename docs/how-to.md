@@ -164,7 +164,7 @@ under 4pt, and the row warns.
 a REPL prints as `np.float64(1.38...)` on numpy 2. It compares and computes like
 a float everywhere it matters.
 
-For all eighteen venue widths, see [Venue widths](cli.md#venue-widths). Verify one
+For all twenty-one venue widths, see [Venue widths](cli.md#venue-widths). Verify one
 against `\the\textwidth` in your own document before you trust it.
 
 ## Attach alt text

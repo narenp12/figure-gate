@@ -88,6 +88,8 @@ behind a threshold this project enforces.
 - `EXTERNAL_CLAIMS["truncation inflates bars and lines alike"]`,
   `RETRACTED_CLAIMS["position carrying no zero obligation"]`, and Correll et
   al. (2019) in the `choosing-a-form.md` References.
+- `VENUE_WIDTH_PT` gained `elsarticle` 522.0, `elsarticle-column` 252.0 and
+  `llncs` 347.12, measured on TeX Live 2026, with rows in `docs/cli.md`.
 
 #### Changed
 
@@ -828,6 +830,11 @@ bar versus line on it (39 participants analysed), so position escapes the false
 ratio and not the magnification. Their null at that size is not equivalence,
 and they reject "every axis needs zero", so the bar rule stays and rests on the
 ratio arithmetic.
+
+Elsevier and Springer LNCS papers had no venue row, so their authors set
+`CONTENT_WIDTH_PT` by hand. Each width is the class's own `\textwidth` or
+`\columnwidth` from an empty document's log. Posters and theses get no row:
+neither has a class that fixes a figure's width.
 
 ## 0.10.0 — 2026-09-30
 

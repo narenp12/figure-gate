@@ -1,6 +1,6 @@
 ---
 title: "Commands"
-description: "check_palette.py and check_figure.py from a shell: their arguments, flags, exit codes, and the eighteen venue widths."
+description: "check_palette.py and check_figure.py from a shell: their arguments, flags, exit codes, and the twenty-one venue widths."
 ---
 
 # Commands
@@ -111,7 +111,7 @@ This command takes no figure of your own. To audit a figure, import `audit` or
 
 ## Venue widths
 
-`python check_figure.py --venues` prints all eighteen widths. Pass a name as
+`python check_figure.py --venues` prints all twenty-one widths. Pass a name as
 `venue=` to `audit`, `report`, or `page_scale`.
 
 | Venue | Width (pt) | Width (in) | Source |
@@ -123,17 +123,25 @@ This command takes no figure of your own. To audit a figure, import `audit` or
 | article-letter | 345.00 | 4.79 | `\textwidth`, article 10pt letterpaper |
 | beamer-169 | 398.34 | 5.53 | `\textwidth`, beamer 2026/01/22 v3.77, aspectratio=169 |
 | beamer-43 | 307.29 | 4.27 | `\textwidth`, same class, default 128x96mm |
+| elsarticle | 522.00 | 7.25 | `\textwidth`, elsarticle 2026/01/09 3.5, 5p option |
+| elsarticle-column | 252.00 | 3.50 | `\columnwidth`, same run |
 | iclr | 397.48 | 5.52 | `\textwidth`, iclr*_conference.sty |
 | icml | 487.82 | 6.78 | `\textwidth`, icml*.sty (two-column page) |
 | icml-column | 234.88 | 3.26 | `\columnwidth` |
 | ieee | 516.00 | 7.17 | `\textwidth`, IEEEtran |
 | ieee-column | 252.00 | 3.50 | `\columnwidth`, IEEEtran |
+| llncs | 347.12 | 4.82 | `\textwidth`, llncs 2025/02/25 v2.26 |
 | nature | 518.74 | 7.20 | double column, 183mm |
 | nature-column | 252.28 | 3.50 | single column, 89mm |
 | neurips | 397.48 | 5.52 | `\textwidth`, neurips_*.sty (5.5in) |
 | revtex | 510.00 | 7.08 | `\textwidth`, revtex4-2 2022/06/05 4.2f, reprint option |
 | revtex-column | 246.00 | 3.42 | `\columnwidth`, same run |
 | siam | 370.38 | 5.14 | `\textwidth`, siamart220329 2022/03/29 v1.4.4 |
+
+No row is a poster or a thesis. Neither has one class that fixes the width a
+figure gets: `report` measures 345.0pt, the article-letter row, and a university
+template or a poster's column layout sets its own. Read `\the\columnwidth` in
+your document and set `CONTENT_WIDTH_PT`.
 
 The widths are TeX points, 72.27 to the inch. The inch column divides by 72, as
 `page_scale` does, so it reads 0.4% wide: neurips's 5.5in is 5.52 here.
