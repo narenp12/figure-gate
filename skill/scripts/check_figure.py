@@ -15,6 +15,7 @@ a test rather than in a design review.
 
     python check_figure.py            # self-test on a deliberately bad figure
     python check_figure.py --venues   # the content widths it knows
+    python check_figure.py --script plot.py   # every figure plot.py draws
 
 Checks, in the order `audit` runs them
     1. Clipping          - no text extends past the canvas
@@ -108,7 +109,7 @@ __all__ = [
     "ALT_TEXT_UNSUPPORTED_SUFFIXES", "alt_metadata", "check_alt_text",
     "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES", "GATE_LABELS",
     "audit", "report", "AUDIT_SCHEMA", "audit_json", "self_test_figure",
-    "main",
+    "figures_from_script", "main",
 ]
 
 
@@ -6845,6 +6846,92 @@ def self_test_figure() -> Figure:
     return fig
 
 
+def figures_from_script(path: Any, argv: Sequence[str] = (), *,
+                        cwd: Any = None) -> list[tuple[str, Figure]]:
+    """Run a matplotlib script and return the figures it built, as `(name, fig)`.
+
+    A figure is collected when the script saves it, named by the path it was
+    saved to, and when it is still open at the end, named `figure N`. A figure
+    closed unsaved is not collected, and neither is one open before the call. The script runs as `__main__` on the Agg
+    backend, with `argv` as its arguments and its own directory first on
+    `sys.path`. `savefig` still writes its file and `show` returns at once.
+
+    Args:
+        path: The script.
+        argv: Its arguments, without the script name.
+        cwd: The directory to run it in. The current one when omitted.
+
+    Returns:
+        Saved figures in the order they were first saved, then open ones in
+        figure-number order.
+
+    Raises:
+        SystemExit: When the script exits with a nonzero code. Any other
+            exception the script raises propagates.
+    """
+    import os
+    import runpy
+
+    import matplotlib
+    matplotlib.use("agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.figure import Figure as _Figure
+
+    script = Path(path).resolve()
+    found: dict[int, tuple[str, Figure]] = {}
+    real_savefig, real_show = _Figure.savefig, plt.show
+
+    def savefig(self: Figure, fname: Any, *args: Any, **kwargs: Any) -> Any:
+        if id(self) not in found:
+            found[id(self)] = (os.fspath(fname) if isinstance(fname, (str, os.PathLike))
+                               else f"figure {getattr(self, 'number', '?')}", self)
+        return real_savefig(self, fname, *args, **kwargs)
+
+    already_open = set(plt.get_fignums())
+    saved_argv, saved_path, saved_cwd = list(sys.argv), list(sys.path), os.getcwd()
+    _Figure.savefig = savefig  # type: ignore[method-assign]
+    plt.show = lambda *args, **kwargs: None
+    try:
+        sys.argv = [str(script), *argv]
+        sys.path.insert(0, str(script.parent))
+        if cwd is not None:
+            os.chdir(cwd)
+        try:
+            runpy.run_path(str(script), run_name="__main__")
+        except SystemExit as stop:
+            if stop.code not in (None, 0):
+                raise
+        for num in sorted(set(plt.get_fignums()) - already_open):
+            fig = plt.figure(num)
+            if id(fig) not in found:
+                found[id(fig)] = (f"figure {num}", fig)
+    finally:
+        _Figure.savefig = real_savefig  # type: ignore[method-assign]
+        plt.show = real_show
+        sys.argv, sys.path[:] = saved_argv, saved_path
+        os.chdir(saved_cwd)
+    return list(found.values())
+
+
+def _script_args(argv: Sequence[str]) -> tuple[str, str | None, list[str]]:
+    """`(script, venue, script_args)` from `--script PATH [--venue NAME] [-- ...]`."""
+    head, rest = list(argv), []
+    if "--" in head:
+        rest = head[head.index("--") + 1:]
+        head = head[:head.index("--")]
+    def value(flag: str) -> str | None:
+        if flag not in head:
+            return None
+        at = head.index(flag) + 1
+        if at >= len(head) or head[at].startswith("--"):
+            raise SystemExit(f"{flag} needs a value")
+        return head[at]
+    script = value("--script")
+    if script is None:
+        raise SystemExit("--script needs a value")
+    return script, value("--venue"), rest
+
+
 def main() -> None:
     """Run the self-test. Exits 0 when the gate correctly rejects a bad figure,
     so `check-figure` in a build verifies the checker itself is still working."""
@@ -6897,6 +6984,20 @@ def main() -> None:
             "checks - each one reads geometry any library can report.") from None
 
     matplotlib.use("agg")
+    if "--script" in sys.argv:
+        script, venue, script_argv = _script_args(sys.argv[1:])
+        found = find_config()
+        if found is not None:
+            load_config(found)
+            print(f"\nThresholds from {found}")
+        figures = figures_from_script(script, script_argv)
+        if not figures:
+            print(f"{script} built no figure, so nothing was audited",
+                  file=sys.stderr)
+            raise SystemExit(2)
+        passed = [report(fig, name, venue=venue) for name, fig in figures]
+        raise SystemExit(0 if all(passed) else 1)
+
     composed = report(self_test_figure(), "self-test (expected: FAIL)")
     if composed:
         raise SystemExit(

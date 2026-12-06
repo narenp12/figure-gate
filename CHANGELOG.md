@@ -90,6 +90,10 @@ behind a threshold this project enforces.
   al. (2019) in the `choosing-a-form.md` References.
 - `VENUE_WIDTH_PT` gained `elsarticle` 522.0, `elsarticle-column` 252.0 and
   `llncs` 347.12, measured on TeX Live 2026, with rows in `docs/cli.md`.
+- `check_figure.figures_from_script(path, argv=(), *, cwd=None)` and
+  `check_figure.py --script PATH [--venue NAME] [-- ARGS]`: exit 0, 1, or 2
+  when the script built no figure. `tests/test_script_route.py`.
+- `docs/design.md`: "Why there is no file route".
 
 #### Changed
 
@@ -835,6 +839,12 @@ Elsevier and Springer LNCS papers had no venue row, so their authors set
 `CONTENT_WIDTH_PT` by hand. Each width is the class's own `\textwidth` or
 `\columnwidth` from an empty document's log. Posters and theses get no row:
 neither has a class that fixes a figure's width.
+
+A figure could reach the audit only from Python, so a script that ends in
+`savefig` had to be edited to call `audit`. `--script` runs it unchanged. It
+collects saved figures as well as open ones because a script that closes each
+figure after saving leaves none open. The archived SVG checker stays archived;
+the design page now says why, where it had lived only in notes.
 
 ## 0.10.0 — 2026-09-30
 

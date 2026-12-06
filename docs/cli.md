@@ -75,10 +75,9 @@ a surface, gated as categorical or as a ramp. The same hexes pass on white and
 fail on a tinted page, and a stored artifact that recorded only `ok` cannot be
 read back a month later.
 
-`check_figure.py` has no matching flag, because it audits no figure of yours from
-a shell. The equivalent is `audit_json` in the API, which emits the same `schema`
-so a CI step can collect both and read `ok` and `rows` out of either. See
-[the API reference](api.md).
+`check_figure.py` has no matching flag. The equivalent is `audit_json` in the
+API, which emits the same `schema` so a CI step can collect both and read `ok`
+and `rows` out of either. See [the API reference](api.md).
 
 ## check_figure.py
 
@@ -93,8 +92,27 @@ It exits 0 when the checker correctly rejects that figure, so a build step can
 use it to verify the checker itself still works. If the broken figure passes,
 the command exits non-zero: that outcome means the checker is broken.
 
-This command takes no figure of your own. To audit a figure, import `audit` or
-`report`. See [the API reference](api.md).
+### Audit the figures a script draws
+
+```bash
+python check_figure.py --script plot.py --venue neurips -- --epochs 10
+```
+
+`--script` runs `plot.py` on the Agg backend and audits every figure it saved or
+left open, one report each, headed by the saved file's path or "figure N".
+Arguments after `--` go to the script. `--venue` takes a name from
+[Venue widths](#venue-widths). A `figure-gate.toml` found at or above the current
+directory sets the thresholds first.
+
+It exits 0 when every figure passes, 1 when any fails, and 2 when the script
+built no figure. A script that raises stops the run with its own traceback.
+
+The route needs the script that draws the figure. A PNG, a PDF, or a figure
+from R or TikZ has no artists to read; see
+[Why there is no file route](design.md#why-there-is-no-file-route).
+
+To audit a figure from Python, import `audit` or `report`. See
+[the API reference](api.md).
 
 ### Options
 

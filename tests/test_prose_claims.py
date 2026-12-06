@@ -890,6 +890,8 @@ UNRESOLVED_SPANS = {
     "cmasher.get_cmap_type()": "the oracle the kind thresholds were measured "
                                "against; an optional dev dependency, absent in "
                                "the runtime the skill ships into",
+    "plot.py": "the reader's own plotting script in the `--script` example; "
+               "it exists in the reader's project, not in this repository",
     "loss.py": "the file the tutorial tells the reader to create; it exists "
                "in the reader's working directory, not in this repository",
     "figure-gate.toml": "a file in the reader's project, named by the string "
