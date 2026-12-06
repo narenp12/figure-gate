@@ -107,6 +107,13 @@ behind a threshold this project enforces.
 - `check_figure.figures_from_script(path, argv=(), *, cwd=None)` and
   `check_figure.py --script PATH [--venue NAME] [-- ARGS]`: exit 0, 1, or 2
   when the script built no figure. `tests/test_script_route.py`.
+- `examples/misviz_synth_sweep.py`: per-row fire counts over a Misviz-synth
+  split, with 95% Wilson intervals, `MAPPED` and `DESIGNED_DISAGREEMENTS`.
+  Errors are counted by stage (`input`, `chart`, `audit`) and type; rows
+  marked `NOTHING_TO_CHECK`, `DID_NOT_RUN` or `GATE_RAISED` are counted apart
+  from passes. `--labels`, `--chart-type`, `--misleader`, seeded `--limit`,
+  `--resume`.
+  `tests/test_misviz_sweep.py`.
 - `docs/design.md`: "Why there is no file route".
 
 #### Changed
@@ -909,6 +916,14 @@ A figure could reach the audit only from Python, so a script that ends in
 collects saved figures as well as open ones because a script that closes each
 figure after saving leaves none open. The archived SVG checker stays archived;
 the design page now says why, where it had lived only in notes.
+
+Every test that shows a row firing uses a figure this project drew. Misviz-synth
+labels its charts with its own generator, and four of its twelve misleaders map
+to Form or Dual axis. Its test split holds 2,343 charts, 850 of them with no
+misleader. The code that draws each chart is on TUdatalib only, so the sweep
+has not been run. Its archive layout is read from the labels file and
+upstream's loaders, not from the archive; the tests run a fake archive in that
+layout. The labels file is sorted by misleader, so `--limit` samples at random.
 
 ## 0.10.0 — 2026-09-30
 
