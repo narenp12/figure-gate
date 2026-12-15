@@ -119,7 +119,7 @@ scale is multiplicative.
 
 **A linter that flags every cut axis disagrees with this on purpose.** Misviz's
 rule-based linter calls a chart truncated when one of its vertical axes starts
-above zero, whatever the mark (Tonglet et al. 2025, Appendix L). A line chart
+above zero, whatever the mark (Tonglet et al. 2026, Appendix L). A line chart
 with a cut axis fails there and passes `check_figure.py`, which fails only bars.
 
 **A bar that carries its own offset has no baseline to cut.** A Gantt bar's
@@ -332,9 +332,10 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Talbot, J., Gerth, J. & Hanrahan, P. (2011). Arc length-based aspect ratio
   selection. *IEEE Transactions on Visualization and Computer Graphics* 17(12),
   2276-2282. doi:10.1109/TVCG.2011.167. The criterion the gate banks by.
-- Tonglet, J., Zimny, J., Tuytelaars, T. & Gurevych, I. (2025). Is this chart
-  lying to me? Automating the detection of misleading visualizations.
-  arXiv:2508.21675. doi:10.48550/arXiv.2508.21675. The Misviz linter rules.
+- Tonglet, J., Zimny, J., Tuytelaars, T. & Gurevych, I. (2026). Is this chart
+  lying to me? Automating the detection of misleading visualizations. *ACL
+  2026*. arXiv:2508.21675v3. doi:10.48550/arXiv.2508.21675. The Misviz linter
+  rules, in Appendix L of the arXiv version.
 - Tukey, J. W. (1977). *Exploratory Data Analysis.* The box plot, and what it
   was for.
 - Wilkinson, L. (2005). *The Grammar of Graphics.* The decomposition `ggplot2`

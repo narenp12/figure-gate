@@ -71,7 +71,7 @@ behind a threshold this project enforces.
 - `test_a_categorical_lightness_floor_would_reject_the_labelled_class` in
   `tests/test_external_style_corpus.py`, and the rule in `style-guide.md`.
 - `EXTERNAL_CLAIMS["a truncated-axis rule that ignores the mark"]`, and
-  Tonglet et al. (2025) in the `choosing-a-form.md` References.
+  Tonglet et al. (2026) in the `choosing-a-form.md` References.
 - `RETRACTED_CLAIMS["a stated size for the test suite"]`.
 - `check_figure.NOTHING_TO_CHECK = "nothing to check: "`, and
   `tests/test_nothing_to_check.py`.
