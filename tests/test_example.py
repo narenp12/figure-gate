@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+import check_figure as cf
+
 DEMO = Path(__file__).resolve().parent.parent / "examples" / "demo.py"
 
 
@@ -20,7 +22,7 @@ def test_the_example_runs_and_passes_its_own_gates(tmp_path):
     result = subprocess.run([sys.executable, str(DEMO), str(tmp_path)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "COMPOSED" in result.stdout
+    assert "ALL CHECKS PASS" in result.stdout
     assert (tmp_path / "demo.png").is_file(), result.stdout
 
 
@@ -73,7 +75,9 @@ def test_the_gallery_runs_and_every_figure_passes(tmp_path):
     # would be invisible to the assertions above. Banking's band is the
     # loosest, and the corpus is the only evidence that it is not a nuisance:
     # a WARN on any line panel in these figures fails here.
-    assert "[WARN] Banking" not in result.stdout, result.stdout[-4000:]
+    banking = cf.GATE_LABELS.get("Banking", "Banking")
+    assert f"[WARN] {banking}" not in result.stdout, result.stdout[-4000:]
+    assert f"] {banking} " in result.stdout, "the row is printed under this label"
 
 
 def test_running_the_scripts_elsewhere_leaves_the_committed_pngs_alone(tmp_path):

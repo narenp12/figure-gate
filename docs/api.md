@@ -37,6 +37,8 @@ Composition. Takes a built figure, measures what it renders at print size.
 
 ::: check_figure.audit_json
 
+::: check_figure.figures_from_script
+
 ::: check_figure.describe
 
 ::: check_figure.alt_metadata

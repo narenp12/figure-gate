@@ -890,6 +890,8 @@ UNRESOLVED_SPANS = {
     "cmasher.get_cmap_type()": "the oracle the kind thresholds were measured "
                                "against; an optional dev dependency, absent in "
                                "the runtime the skill ships into",
+    "plot.py": "the reader's own plotting script in the `--script` example; "
+               "it exists in the reader's project, not in this repository",
     "loss.py": "the file the tutorial tells the reader to create; it exists "
                "in the reader's working directory, not in this repository",
     "figure-gate.toml": "a file in the reader's project, named by the string "
@@ -897,6 +899,8 @@ UNRESOLVED_SPANS = {
                         "these modules, not the literals inside them",
     "did not run:": "the prefix DID_NOT_RUN holds, quoted so the page shows "
                     "what a detail actually reads; a string, not a name",
+    "nothing to check:": "the prefix NOTHING_TO_CHECK holds, quoted for the "
+                         "same reason as `did not run:`",
     "[tool.figure-gate]": "the TOML table the same keys live under in a "
                           "pyproject.toml; a table header, not a Python name",
     "geometry": "a LaTeX package, named where the guide explains how to read a "
@@ -1399,6 +1403,27 @@ RETRACTED_CLAIMS = {
                "puts one unit at two theoretical JNDs",
         "retracted": "2026-10-20",
     },
+    "position carrying no zero obligation": {
+        "pattern": r"length needs (a )?zero,? (and )?position does not|position,? (which )?carries no zero",
+        "instead": "a cut axis draws no false ratio under a point, and still "
+                   "sets how large a difference looks",
+        "why": "Correll, Bertini & Franconeri found truncation raised rated "
+               "severity for lines as for bars, and reject 'every axis needs "
+               "zero' only because the range is the designer's choice. "
+               "Quoted in EXTERNAL_CLAIMS under 'truncation inflates bars "
+               "and lines alike'",
+        "retracted": "2026-12-02",
+    },
+    "a stated size for the test suite": {
+        "pattern": r"suite is \d[\d,]* tests",
+        "instead": "each check has a test asserting it catches a figure with "
+                   "exactly that defect",
+        "why": "the number moved with every added test and every new code "
+               "span, so each change edited docs/design.md. What the count "
+               "caught, a test file dropped at collection, "
+               "test_no_test_module_skips_at_import catches directly",
+        "retracted": "2026-11-24",
+    },
     "ACM or Elsevier rejecting a submission for Type 3 fonts": {
         "pattern": r"(ACM|Elsevier)[^.]{0,80}reject[^.]{0,40}submission",
         "instead": "IEEE PDF eXpress does not accept Type 3 and refuses the "
@@ -1567,6 +1592,16 @@ def test_the_retraction_pattern_still_matches_the_sentence_it_retired():
         (SKILL / "references" / "style-guide.md").read_text(encoding="utf-8").split()), re.I), (
         "the pattern matches the corrected sentence too, so it forbids the "
         "replacement as well as the claim")
+
+
+def test_the_suite_size_pattern_still_matches_the_sentence_it_retired():
+    """The `docs/design.md` sentence as 0.10.0 shipped it."""
+    shipped = ("The suite is 2293 tests, and each check has one asserting it "
+               "catches a figure with exactly that defect.")
+    pattern = RETRACTED_CLAIMS["a stated size for the test suite"]["pattern"]
+    assert re.search(pattern, shipped, re.I)
+    assert not re.search(pattern, " ".join(
+        document("docs/design.md").read_text(encoding="utf-8").split()), re.I)
 
 
 def test_the_built_figure_pattern_still_matches_the_readme_it_retired():
@@ -1841,6 +1876,36 @@ EXTERNAL_CLAIMS = {
                  "deficiency in European Caucasians is about 8% in men and "
                  "about 0.4% in women and between 4% and 6.5% in men of "
                  "Chinese and Japanese ethnicity.",
+    },
+    "a truncated-axis rule that ignores the mark": {
+        "document": "choosing-a-form.md",
+        "anchor": "calls a chart truncated when one of its vertical axes starts above zero",
+        "source": "Tonglet, Zimny, Tuytelaars & Gurevych, Is this chart lying "
+                  "to me?, arXiv:2508.21675v3, 2025, Appendix L",
+        "doi": "10.48550/arXiv.2508.21675",
+        "verified": "2026-11-24",
+        "quote": "A visualization has a truncated axis if one or more of its "
+                 "sorted vertical axes start with a numerical value strictly "
+                 "higher than 0.",
+    },
+    "truncation inflates bars and lines alike": {
+        "document": "choosing-a-form.md",
+        "anchor": "found no effect of bar versus line on that rating (39 "
+                  "participants analysed)",
+        "source": "Correll, Bertini & Franconeri, Truncating the Y-Axis: "
+                  "Threat or Menace?, arXiv:1907.02035v2, 2019, sections "
+                  "3.1.3 and 4",
+        "doi": "10.48550/arXiv.1907.02035",
+        "verified": "2026-12-02",
+        "quote": "We recruited 40 participants for this task ... The data from "
+                 "this participant was excluded from our analysis. ... "
+                 "increased y-axis truncation results in increased perceived "
+                 "severity (F(2,76)=89, p<0.0001) ... There was no significant "
+                 "effect of visualization design on perceived effect size "
+                 "(F(1,38)=0.5, p=0.50). ... However, we resist the "
+                 "interpretation of our experimental results to mean that, as "
+                 "Huff suggests, all charts with quantitative axes should "
+                 "include 0.",
     },
     "graphical perception ordering": {
         "document": "choosing-a-form.md",

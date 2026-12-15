@@ -21,13 +21,13 @@ of rather than by severity:
   never fires is the failure mode this project guards against hardest.
 - **Something else is broken.** Crashes, wrong numbers, and documents that
   describe behaviour the code does not have.
-- **Propose a new gate.** Held to the three things below.
+- **Propose a new gate.** Held to the four things below.
 
 ## The bar for a new gate
 
 This project is a pile of elimination gates, and the failure mode it guards
 against hardest is a gate that sounds sensible and never fires. So a new check
-ships with three things:
+ships with four things:
 
 1. **A named failure.** Not "figures should have good contrast", but a real
    figure that was broken, and how. The style guide is written this way
@@ -41,6 +41,16 @@ ships with three things:
    label, or a heatmap at 0.98 ink coverage. A false positive teaches people to
    skip the row, and three of the existing checks fired on things that never
    render before they were tuned.
+4. **A corpus diff.** Run `examples/corpus_sweep.py` on the base commit and on
+   your branch, then diff the two runs; its docstring has the three commands.
+   A moved verdict needs a reason in the changelog. A clean diff counts only if
+   the corpus exercises the gate: count the corpus figures that have what the
+   gate reads before trusting it. When few do, build a set of figures aimed
+   at the threshold and test against that instead.
+
+A proposal that fails item 3 ships as its measurement, not as a looser
+threshold: a test pinning the arithmetic that killed it, so the next proposal
+starts from the number.
 
 If the right density or spacing depends on the form, make it a `WARN` rather
 than a `FAIL`, so the row reports without failing a build.
@@ -102,6 +112,17 @@ uv run python examples/demo.py                # end-to-end
 
 `dev` is a dependency group, not an extra, so it is `--group dev` rather than
 `.[dev]`.
+
+CI's `test` matrix installs only `pytest`, `pytest-xdist` and `matplotlib`, one
+leg at matplotlib 3.8.4. A test that needs anything else has to skip without
+it, inside the test or with a module-level skip mark.
+`test_no_test_module_skips_at_import` fails a skip at import, which drops the
+whole file from collection without a word. To run a check against the oldest matplotlib:
+
+```bash
+uv run --no-project --python 3.11 --with matplotlib==3.8.4 --with pytest \
+    pytest tests/test_figure.py -q
+```
 
 ## The audit
 
@@ -184,6 +205,10 @@ Then, on a branch, because `main` takes no direct pushes:
 
 1. Run the release bump, the first command above. It commits a message reading
    "chore: release" and the new version, and tags `v<new>` **on your branch**.
+   While that tag exists locally, `make audit-api` compares the release commit
+   with itself and passes whatever changed, because `audit_api.py` diffs
+   against the newest tag it can reach. Run it before the bump, or after
+   deleting the local tag.
 2. Open the pull request and merge it. The release commit reaches `main` as a
    squash like every other change, which means the local tag from step 1 points
    at a commit that is not on `main` and must not be pushed. Delete it, then
@@ -199,7 +224,11 @@ Then, on a branch, because `main` takes no direct pushes:
 
 3. Pushing the tag is what publishes. `release.yml` runs the suite, builds,
    uploads to PyPI with attestations, and cuts the GitHub release from the
-   changelog section named after the version.
+   changelog section named after the version. The release also reaches
+   Zenodo through a webhook, so check that the concept DOI in `CITATION.cff`
+   now resolves to this version. If it does not, switch the repository off and
+   on in Zenodo's GitHub settings, which recreates the webhook, and upload the
+   missed version by hand as a new version of the same record.
 4. Update `sha256` in `conda/recipe.yaml` with `conda/update_recipe.py`. It is
    the one version-shaped field the bump leaves alone, because it cannot be
    known until the sdist exists on PyPI. conda-forge's own feedstock is

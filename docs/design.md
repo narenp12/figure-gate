@@ -150,6 +150,18 @@ What is not enforced is the sentence rather than the symbol. The gate checks
 that a changed name appears in `## Unreleased` next to a word admitting a
 change. It cannot check that the sentence describes the change accurately.
 
+## Why there is no file route
+
+Every gate reads matplotlib's artists: a text's font size, a line's width in
+points, a bar's baseline. A PNG or a PDF holds pixels or paths, and a figure
+from R or TikZ never had artists. So the way in from a shell is the script that
+draws the figure, through `--script`, not the file it writes.
+
+An SVG checker was built and archived unmerged on 2026-09-25, at the git tag
+`archive/r-svg-substrate`. It re-derived the gates from SVG elements and shared
+only the constants, so every gate change would have landed twice, and it
+answered only part of the table. Reopening it is a scope decision, not a fix.
+
 ## Design decisions
 
 ???+ note "Use what matplotlib ships"
@@ -201,8 +213,8 @@ change. It cannot check that the sentence describes the change accurately.
 
 ???+ note "Gates are tested for their ability to fail"
 
-    The suite is 2789 tests, and each check has one asserting it catches a
-    figure with exactly that defect. The style sheet has its own tests because
+    Each check has a test asserting it catches a figure with exactly that
+    defect. The style sheet has its own tests because
     `#` starts a comment in matplotlib's style format: `grid.color: #e1e0d9`
     parses as an empty value, matplotlib keeps its default, and every other test
     stays green.

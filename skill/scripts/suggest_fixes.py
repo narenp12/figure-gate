@@ -26,7 +26,7 @@ only thing that catches a suggestion that does not work.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 
@@ -207,12 +207,15 @@ def suggest(rows: Sequence[tuple[str, bool | str, str]],
 
 
 def format_suggestions(rows: Sequence[tuple[str, bool | str, str]],
-                       indent: str = "      ") -> list[str]:
+                       indent: str = "      ",
+                       labels: Mapping[str, str] | None = None) -> list[str]:
     """`suggest`, as lines ready to print under a report.
 
     Args:
         rows: `(label, status, detail)` triples, as `audit` returned them.
         indent: Leading whitespace for each line.
+        labels: Display name per row name, as `check_figure.GATE_LABELS`
+            holds; a row not in it prints its own name.
 
     Returns:
         A list of lines. Empty when nothing fired that this file has an
@@ -220,7 +223,7 @@ def format_suggestions(rows: Sequence[tuple[str, bool | str, str]],
     """
     lines = []
     for name, remedies in suggest(rows):
-        lines.append(f"{indent}{name}:")
+        lines.append(f"{indent}{(labels or {}).get(name, name)}:")
         for remedy in remedies:
             lines.append(f"{indent}  - {remedy.suggestion}")
             for code_line in remedy.code.splitlines():

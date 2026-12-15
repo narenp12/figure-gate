@@ -61,9 +61,9 @@ def playwright_api():
 
     A module-level skip fires during *collection*, so this file would contribute
     its tests to the suite on a machine with Chromium installed and nothing on
-    one without. `test_docs_match_code.py` holds the documented test count
-    to what pytest collects, and that number would then depend on which machine
-    asked. Collect always, skip at run time.
+    one without, and the skip would print nothing.
+    `test_no_test_module_skips_at_import` in `test_docs_match_code.py` holds
+    every test file to that. Collect always, skip at run time.
     """
     try:
         import playwright.sync_api as api

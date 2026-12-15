@@ -65,9 +65,54 @@ behind a threshold this project enforces.
 - `EXTERNAL_CLAIMS["anomalous trichromacy the commoner form"]`,
   `test_the_anomalous_share_is_the_sum_the_table_gives`, and `Sharpe` in
   `GUIDE_CITED`.
+- `test_no_test_module_skips_at_import` and
+  `test_the_import_skip_check_sees_a_module_level_call` in
+  `tests/test_docs_match_code.py`.
+- `test_a_categorical_lightness_floor_would_reject_the_labelled_class` in
+  `tests/test_external_style_corpus.py`, and the rule in `style-guide.md`.
+- `EXTERNAL_CLAIMS["a truncated-axis rule that ignores the mark"]`, and
+  Tonglet et al. (2026) in the `choosing-a-form.md` References.
+- `RETRACTED_CLAIMS["a stated size for the test suite"]`.
+- `check_figure.NOTHING_TO_CHECK = "nothing to check: "`, and
+  `tests/test_nothing_to_check.py`.
+- `VERDICT_PASS`, `VERDICT_FAIL` and `VERDICT_ADVISORIES` in `check_figure` and
+  `check_palette`, and `tests/test_verdict_line.py`.
+- `Gate.label` and `check_figure.GATE_LABELS`: Contrast stack "Opacity
+  levels", Banking "Aspect (banking)", Form "Chart form", Identity channel
+  "Hue-only identity".
+- `suggest_fixes.format_suggestions(..., labels=None)`.
+- `check_figure.STYLE_FOREIGN_DRIFT_FRAC = 0.5` and
+  `STYLE_FOREIGN_KEYS_MIN = 2`.
+- `STOCK_LIKE` and `test_style_sheet_warns_only_where_the_style_is_stock_like`
+  in `tests/test_external_style_corpus.py`.
+- `EXTERNAL_CLAIMS["truncation inflates bars and lines alike"]`,
+  `RETRACTED_CLAIMS["position carrying no zero obligation"]`, and Correll et
+  al. (2019) in the `choosing-a-form.md` References.
+- `VENUE_WIDTH_PT` gained `elsarticle` 522.0, `elsarticle-column` 252.0 and
+  `llncs` 347.12, measured on TeX Live 2026, with rows in `docs/cli.md`.
+- `check_figure.figures_from_script(path, argv=(), *, cwd=None)` and
+  `check_figure.py --script PATH [--venue NAME] [-- ARGS]`: exit 0, 1, or 2
+  when the script built no figure. `tests/test_script_route.py`.
+- `docs/design.md`: "Why there is no file route".
 
 #### Changed
 
+- A passing detail opens with `NOTHING_TO_CHECK` in Mark ratio, Series color,
+  Identity channel, Label attribution, Banking and Colormap kind when the
+  figure holds nothing the row reads. Status is unchanged.
+- `report`'s verdict line: `COMPOSED` is now `ALL CHECKS PASS`, and
+  `(with advisories)` is now `(with advisories - act on the WARN rows)`.
+- `check_palette.py`'s failing verdict: `FAILED - fix the marked checks` is
+  now `FIX THE MARKED CHECKS`.
+- `docs/gates.md` defines checker, gate, row and advisory gate.
+- `check_style_sheet` passes with `NOTHING_TO_CHECK` when at least
+  `STYLE_FOREIGN_DRIFT_FRAC` of the sheet's keys differ and at least
+  `STYLE_FOREIGN_KEYS_MIN` of those differ from `matplotlib.rcParamsDefault`.
+- `TAUTOLOGICAL` in `tests/test_external_style_corpus.py` holds `Fonts` only.
+- `report` and its suggestions block print `GATE_LABELS` in place of the four
+  names. `audit`, `audit_json` and `suggest` keep the names.
+- `GATES`: the Contrast stack, Banking, Form and Identity channel entries set
+  `label`.
 - `check_type_size`: the floor is `min(TYPE_FLOOR_PT, ceiling)`; text over the
   ceiling fails. A bold, upright, one-lowercase-letter string is held to
   `VENUE_PANEL_LABEL_PT` instead. The over-ceiling `[FIX]` gives the authored
@@ -288,8 +333,59 @@ behind a threshold this project enforces.
 - `check_palette.check` matches `ink` case-insensitively and with or
   without the `#`.
 - `simulate_anomalous` rounds severity to the nearest tenth half up.
+- `check_palette.check`: Lightness band, Chroma floor, Contrast vs surface and
+  the four ordinal rows carry a `[FIX]` when they do not pass. Adjacent dL
+  prints its floor.
+- `_cvd_detail`, `_normal_detail` and `check_series_color`'s CVD clause: "move
+  one of the pair" replaces "re-step".
+- `check_fonts`: the `[FIX]` is "set pdf.fonttype and ps.fonttype to 42"; the
+  publisher clause moves to `[WHY]`.
+- `check_alt_text`: the missing-description `[FIX]` ends "or ignore this row if
+  the caption already describes the figure". The short-description warning
+  names `ALT_TEXT_MIN_CHARS` and carries a `[FIX]` and a `[WHY]`.
+- `check_series_color`: each panel's findings open with its index, `ax0: `;
+  panels with identical findings print once, `ax0, ax1: `. The separation
+  clauses open `CVD` and `normal vision`. The head is followed by `; `.
+- `check_palette.py` CLI: the name column is as wide as the longest row name.
+- `CONTRIBUTING.md`: the bar for a new gate gains a fourth item, a corpus diff.
+  "Running things" names what CI's `test` matrix installs and how to run a test
+  on matplotlib 3.8.4. The release steps add the local-tag trap in
+  `make audit-api` and a Zenodo check.
+- `choosing-a-form.md` Baselines: the heading is "bars need zero, and no axis
+  range is neutral"; a paragraph reports Correll et al.'s Experiment One.
+  `SKILL.md`'s dot-plot reason is the misstated ratio.
+
+#### Removed
+
+- `test_the_stated_test_count_is_the_real_one`, and the suite size in
+  `docs/design.md`.
 
 ### Why it changed
+
+A PASS row read as evidence when the row had measured nothing. Over the 25
+corpus figures, `make sweep` counts those passes at Colormap kind 20, Mark ratio
+19, Label attribution 17, Banking 15, Identity channel 15 and Series color 11.
+`audit_json` callers could not tell either case from the status. The prefix
+follows `DID_NOT_RUN`, so the JSON shape is unchanged; the sweep records 0
+verdict changes.
+
+The two CLIs ended on different words for the same verdict, so a reader moving
+between them, or a CI log grep, had two strings to know. Each file keeps its own
+copy of the wording because they are vendored one at a time.
+
+Style sheet warned on all 28 styles matplotlib 3.10 ships, so off the project's
+sheet it said nothing about the figure. Measured against `figure.mplstyle`'s 40
+keys: stock matplotlib differs on 34, all at matplotlib's defaults; 17 shipped
+styles differ on 29 to 37 with 3 to 22 off the defaults; 11 move at most one,
+`axes.prop_cycle`, and cannot be told from stock, so they still warn; the
+project's sheet with two overrides differs on 2. Fonts still fires on all 28:
+its Type 3 warning is a real defect on each, as IEEE PDF eXpress refuses Type 3.
+
+Four row names did not say what they measure: "Contrast stack" counts alpha
+levels, "Banking" is a term from Cleveland, "Form" checks for pies, 3D and cut
+baselines, and "Identity channel" warns when hue alone tells series apart. A
+name is the JSON `name` key and public API, so a rename would break callers;
+the label changes only what `report` prints.
 
 A code review of the invariance round found draw order still deciding pairs.
 Lines that never met passed with blue plotted between orange and green and
@@ -709,6 +805,46 @@ did the same, so `check_label_attribution` counted them as rivals. A
 grouped as one level. A text `alpha`
 fades its casing as well as its glyphs, and black text at 0.6 cased in white
 over black read 5.7:1 against white where Agg draws 3.8:1.
+
+A review of the detail strings against error-message research (the ITiCSE 2019
+working group on programming error messages; Denny et al. on readability)
+found rows that measured without routing. Six palette rows failed with a number
+and no action. Two categorical rows told the reader to re-step a ramp the
+palette does not have. The Fonts `[FIX]` held the publisher policy and put the
+action after a semicolon. The alt-text row said a caption "discharged" it, and
+its short-description warning named no fix. Two panels drawing one pair printed
+the same Series color clauses twice with no panel named, and the palette table
+started `Normal-vision floor (all-pairs)`'s detail three columns late. Each now
+has a test. `make sweep` over the 25 corpus figures records no verdict change.
+
+Three decisions lived only in notes outside the repository, where a
+contributor cannot see them. A categorical lightness floor was measured and
+rejected on 2026-10-15. Misviz's truncated-axis rule disagrees with the Form
+row by design. Every gate change is diffed against the corpus. Each is now a
+test, a ledger entry or a checklist item.
+
+The stated suite size moved with every added test and every new backticked
+span, so most changes also edited `docs/design.md`. The defect the count
+caught, a test file dropped at collection by a module-level
+`pytest.importorskip`, is now tested directly.
+
+"Position does not need zero" overstated the evidence. Correll, Bertini and
+Franconeri found that truncation raised rated severity and found no effect of
+bar versus line on it (39 participants analysed), so position escapes the false
+ratio and not the magnification. Their null at that size is not equivalence,
+and they reject "every axis needs zero", so the bar rule stays and rests on the
+ratio arithmetic.
+
+Elsevier and Springer LNCS papers had no venue row, so their authors set
+`CONTENT_WIDTH_PT` by hand. Each width is the class's own `\textwidth` or
+`\columnwidth` from an empty document's log. Posters and theses get no row:
+neither has a class that fixes a figure's width.
+
+A figure could reach the audit only from Python, so a script that ends in
+`savefig` had to be edited to call `audit`. `--script` runs it unchanged. It
+collects saved figures as well as open ones because a script that closes each
+figure after saving leaves none open. The archived SVG checker stays archived;
+the design page now says why, where it had lived only in notes.
 
 ## 0.10.0 — 2026-09-30
 

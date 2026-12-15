@@ -5306,7 +5306,7 @@ def test_a_figure_with_no_colormapped_artist_says_so_and_passes():
     finally:
         plt.close(fig)
     assert ok is True
-    assert detail == "no colormapped artists"
+    assert detail == cf.NOTHING_TO_CHECK + "no colormapped artists"
 
 
 def test_matplotlib_still_names_an_author_built_colormap_something_we_skip():
@@ -5369,7 +5369,7 @@ def test_a_contour_given_explicit_colors_is_not_read_as_a_colormap():
     finally:
         plt.close(fig)
     assert ok is True
-    assert detail == "no colormapped artists"
+    assert detail == cf.NOTHING_TO_CHECK + "no colormapped artists"
 
 
 def test_an_unmapped_scatter_is_not_gated_against_a_ramp_it_never_used():
@@ -5379,7 +5379,7 @@ def test_an_unmapped_scatter_is_not_gated_against_a_ramp_it_never_used():
     try:
         assert art.get_cmap() is not None
         assert art.get_array() is None
-        assert cf.check_colormap(fig) == (True, "no colormapped artists")
+        assert cf.check_colormap(fig) == (True, cf.NOTHING_TO_CHECK + "no colormapped artists")
     finally:
         plt.close(fig)
 
@@ -7162,7 +7162,7 @@ def test_banking_drops_a_level_line_whatever_its_float_noise(sd):
     fig = _level(sd)
     status = cf.check_banking(fig)
     plt.close(fig)
-    assert status == (True, "no line panel whose aspect encodes a rate"), status
+    assert status == (True, cf.NOTHING_TO_CHECK + "no line panel whose aspect encodes a rate"), status
 
 
 def test_banking_keeps_a_line_whose_rise_is_wider_than_its_stroke():
@@ -7174,7 +7174,7 @@ def test_banking_keeps_a_line_whose_rise_is_wider_than_its_stroke():
         verdicts[lw] = cf.check_banking(fig)[1]
         plt.close(fig)
     assert verdicts[0.5].startswith("1 line panel"), verdicts
-    assert verdicts[4.0] == "no line panel whose aspect encodes a rate", verdicts
+    assert verdicts[4.0] == cf.NOTHING_TO_CHECK + "no line panel whose aspect encodes a rate", verdicts
 
 # --- matplotlib behaviours the third round leaned on --------------------------
 #
@@ -8170,3 +8170,56 @@ def test_contrast_stack_keeps_a_line_at_a_graded_bar_alpha():
     plt.close(fig)
     assert "[0.4, 0.6, 0.8, 1.0]" in detail, detail
     assert ok is False, detail
+
+
+# --- detail strings a reader acts on ----------------------------------------
+
+def test_the_fonts_fix_names_the_action_and_the_reason_follows():
+    """The fix clause held the reason, with the action trailing after a
+    semicolon."""
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.plot([0, 1], [0, 1])
+    with plt.rc_context({"pdf.fonttype": 3, "ps.fonttype": 3}):
+        _, rows = cf.audit(fig)
+    plt.close(fig)
+    detail = next(d for n, _, d in rows if n == "Fonts")
+    fix = detail.split("  [FIX] ", 1)[1].split("  [WHY] ")[0]
+    assert "42" in fix and "eXpress" not in fix, detail
+    assert "eXpress" in detail.split("  [WHY] ", 1)[1], detail
+
+
+@pytest.mark.parametrize("text", [None, "Validation loss"])
+def test_both_alt_text_warnings_name_a_fix_in_plain_words(clean, text):
+    if text:
+        cf.describe(clean, text)
+    _, rows = cf.audit(clean)
+    detail = next(d for n, _, d in rows if n == "Alt text")
+    assert "  [FIX] " in detail, detail
+    assert "discharged" not in detail and "—" not in detail, detail
+
+
+def test_series_color_names_the_panel_and_says_a_shared_finding_once():
+    """Two panels drawing the same pair printed the same two clauses twice,
+    with nothing saying which panel each came from."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6, 2.4), constrained_layout=True)
+    for ax in (a, b):
+        ax.plot([0, 1], [0, 1], color="#0072B2", label="one")
+        ax.plot([0, 1], [1, 0], color="#E69F00", label="two")
+        ax.legend()
+    _, rows = cf.audit(fig)
+    plt.close(fig)
+    detail = next(d for n, _, d in rows if n == "Series color")
+    assert detail.count("ax0, ax1: ") == 1 and "ax0: " not in detail, detail
+    assert "CVD worst" in detail and "normal vision worst" in detail, detail
+
+
+def test_series_color_keeps_findings_that_differ_by_panel_apart():
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6, 2.4), constrained_layout=True)
+    a.plot([0, 1], [0, 1], color="#0072B2")
+    a.plot([0, 1], [1, 0], color="#E69F00")
+    b.plot([0, 1], [0, 1], color="#009E73")
+    b.plot([0, 1], [1, 0], color="#CC79A7")
+    _, rows = cf.audit(fig)
+    plt.close(fig)
+    detail = next(d for n, _, d in rows if n == "Series color")
+    assert "ax0: " in detail and "ax1: " in detail, detail

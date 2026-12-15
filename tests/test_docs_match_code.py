@@ -10,6 +10,7 @@ here renders. One of them changed a rule: reddish purple was marked as needing
 a direct label at 2.98, and on white it clears 3:1 at 3.06.
 """
 
+import ast
 import os
 import re
 import shlex
@@ -266,32 +267,47 @@ def test_the_gate_table_lists_every_gate_in_order():
     assert stripped == audit_gate_names()
 
 
-def collected_test_count():
-    """The size of the suite, asked of pytest in a subprocess.
+def _skips_at_import(tree):
+    """Module-level statements of `tree` that call `pytest.importorskip`.
 
-    Not `request.session.testscollected`: the documented command here is
-    `pytest -n auto`, where each xdist worker collects a slice and no worker
-    can see the total. A fresh collection is the only number that is the
-    suite's.
+    Only the module body: a call inside a function or fixture skips at run
+    time, which is the pattern the test below asks for.
     """
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", str(ROOT / "tests"),
-         "--collect-only", "-q", "-p", "no:cacheprovider"],
-        capture_output=True, text=True, cwd=ROOT)
-    assert result.returncode == 0, result.stdout + result.stderr
-    match = re.search(r"(\d+) tests? collected", result.stdout)
-    assert match, result.stdout
-    return int(match.group(1))
+    found = []
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef,
+                             ast.ClassDef)):
+            continue
+        for node in ast.walk(stmt):
+            if (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "importorskip"):
+                found.append(node.lineno)
+    return found
 
 
-def test_the_stated_test_count_is_the_real_one():
-    """A number in prose is not executable -- the same reason the rest of this
-    file exists. 0.1.3 shipped a README claiming 166 tests against a suite of
-    171, and the only thing that catches that is asking pytest."""
-    claimed = re.search(r"The suite is (\d+) tests", DESIGN.read_text(encoding="utf-8"))
-    assert claimed, ("docs/design.md no longer states a test count in the form "
-                     "this test reads")
-    assert int(claimed.group(1)) == collected_test_count()
+def test_no_test_module_skips_at_import():
+    """`pytest.importorskip` at module scope removes the whole file during
+    collection, and the summary shows nothing: CI's `test` matrix, which
+    installs no dev group, would then run fewer tests than a dev machine
+    without saying so. Skip per test, or with a `pytestmark` `skipif`, so a
+    missing optional dependency shows up as skipped tests."""
+    offenders = {
+        path.name: lines
+        for path in sorted((ROOT / "tests").glob("*.py"))
+        if (lines := _skips_at_import(
+            ast.parse(path.read_text(encoding="utf-8"))))}
+    assert not offenders, offenders
+
+
+def test_the_import_skip_check_sees_a_module_level_call():
+    """The check above passes trivially if it reads nothing, so it is fed one
+    file that has the defect and one that skips inside a test."""
+    bad = ast.parse('import pytest\nyaml = pytest.importorskip("yaml")\n')
+    good = ast.parse('import pytest\ndef test_x():\n'
+                     '    pytest.importorskip("yaml")\n')
+    assert _skips_at_import(bad) == [2]
+    assert _skips_at_import(good) == []
 
 
 # --- which rows can actually fail --------------------------------------------

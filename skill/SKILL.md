@@ -117,7 +117,8 @@ Three cases come up most:
 - At n under about 30, use a strip or dot plot showing every point, because a
   box hides n and hides bimodality.
 - When a comparison's baseline is not meaningful, use a dot plot rather than a
-  bar with the axis cut, because length needs a zero and position does not.
+  bar with the axis cut, because a cut axis misstates the ratios bar lengths
+  draw, and points draw none.
 - For paired measurements, use a slope graph or the differences themselves,
   because two bars throw the pairing away.
 
