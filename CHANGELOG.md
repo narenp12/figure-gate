@@ -26,6 +26,9 @@ behind a threshold this project enforces.
 - `EXTERNAL_CLAIMS` entries for Viénot et al. (1999), Luo et al. (2006) and
   Luo & Li (2013), and two `RETRACTED_CLAIMS` entries.
 - `style-guide.md` References: Luo & Li (2013).
+- `test_every_reference_has_a_recorded_reading` and
+  `test_the_okabe_ito_table_is_the_published_one`, nine more `EXTERNAL_CLAIMS`
+  entries and three more `RETRACTED_CLAIMS` entries.
 - `tests/test_cvd_oracle.py`: the protan and deutan matrices against the
   published ones and the paper's Table II.
 - `check_figure.TYPE_CEILING_PT` (default `math.inf`), `VENUE_TYPE_CEILING_PT`
@@ -140,8 +143,12 @@ behind a threshold this project enforces.
   correction, and the tritan caveat is credited to DaltonLens 0.1.5.
 - The separation-floor comment in `check_palette.py`: 10.4 is the mean of
   Stone et al.'s three per-axis fits.
-- `choosing-a-form.md` References: DOIs for Anscombe (1973) and Schenker &
-  Gentleman (2001).
+- `choosing-a-form.md` References: a DOI for Schenker & Gentleman (2001).
+  Cleveland (1993), Tukey (1977), Wilkinson (2005) and Anscombe (1973) are
+  replaced by Wickham & Stryjewski (2011), Wickham (2010) and Matejka &
+  Fitzmaurice (2017).
+- `style-guide.md` References: Tufte (1983) is replaced by Shukla & Parsons
+  (2020). The Kovesi and Moreland entries are corrected.
 - `style-guide.md` References: the Potluri library ranking is scoped to the
   39,540 notebooks with images.
 - README "Where this sits": names vislint_mpl (McNutt & Kindlmann 2018) as
@@ -394,6 +401,14 @@ it as the reason tritan is not gated. The paper reports no observer test, and
 tritan uses a different model. Luo et al. (2006) was cited for a table with no
 record of anyone reading it; the constants now cite Luo & Li (2013), which
 prints them. No threshold moved.
+
+Ten more references had no recorded reading. Moreland (2009) was cited for a
+diverging map needing a meaningful zero, and recommends one without. The
+back-travel measure was called Kovesi's criterion; it tests lightness direction,
+and his main requirement is equal lightness steps. `ggplot2` was said to
+implement Wilkinson's grammar; Wickham (2010) describes an alternative to it.
+Four books and one closed paper were not read, so the guides cite open sources
+that quote or describe them.
 
 A figure with no description, or a pale yellow line on white, passed the audit,
 so a build could not enforce either. The mode is opt-in because a caption often

@@ -1374,6 +1374,28 @@ def test_the_rdbu_window_is_the_one_that_passes_the_palette_gates():
 # because that is where the surviving copy was.
 
 RETRACTED_CLAIMS = {
+    "Moreland on a diverging map needing a meaningful zero": {
+        "pattern": r"why a diverging map needs a meaningful zero",
+        "instead": "Moreland (2009) recommends diverging maps for general "
+                   "use; Kovesi (2015) reserves them for data with a "
+                   "reference value",
+        "why": "the paper argues the opposite of what it was cited for",
+        "retracted": "2026-12-22",
+    },
+    "back-travel as Kovesi's criterion made mechanical": {
+        "pattern": r"back-travel measure is this criterion made mechanical",
+        "instead": "back-travel tests the direction of lightness change, not "
+                   "whether its steps are equal",
+        "why": "his main requirement is uniform lightness steps",
+        "retracted": "2026-12-22",
+    },
+    "ggplot2 implementing Wilkinson's grammar": {
+        "pattern": r"grammar as `ggplot2` implements it|decomposition `ggplot2` implements",
+        "instead": "ggplot2 has a layered grammar derived from Wilkinson's",
+        "why": "Wickham (2010) calls it an alternative parameterization and "
+               "lists the differences",
+        "retracted": "2026-12-22",
+    },
     "the Vienot simulation being validated for red-green forms": {
         "pattern": r"Vi[ée]not simulation is validated",
         "instead": "tritan is not gated because a gate at CVD_TARGET would "
@@ -1668,6 +1690,145 @@ def test_the_page_scale_pattern_still_matches_the_docstrings_it_retired():
 # claim without repeating the search, and so an uncited external number fails.
 
 EXTERNAL_CLAIMS = {
+    "lightness direction carries order": {
+        "document": "style-guide.md",
+        "anchor": "lightness that moves one way induces a clear order",
+        "source": "Kovesi, arXiv:1509.03700v1, 2015, read in full",
+        "doi": "10.48550/arXiv.1509.03700",
+        "verified": "2026-12-22",
+        "quote": "This linear variation of lightness, either monotonically "
+                 "increasing or decreasing, induces a clear ordering of "
+                 "colours ... The most important factor in designing a "
+                 "colour map is to ensure that the magnitude of the "
+                 "incremental change in perceptual lightness of the colours "
+                 "is uniform. ... Diverging colour maps are intended for the"
+                 " display of data having a well defined reference value ..."
+                 " Within the colour map the reference value is typically "
+                 "denoted by a neutral colour, white, black or grey.",
+    },
+    "rainbow and red-green maps still prevalent": {
+        "document": "style-guide.md",
+        "anchor": "Why rainbow-like and red-green maps are still prevalent, "
+                  "and what they cost a reader.",
+        "source": "Crameri, Shephard & Heron, Nature Communications 11, 5444,"
+                  " 2020, read to the end of page 7",
+        "doi": "10.1038/s41467-020-19160-7",
+        "verified": "2026-12-22",
+        "quote": "colour maps that visually distort data through uneven "
+                 "colour gradients or are unreadable to those with colour-"
+                 "vision deficiency remain prevalent in science. These "
+                 "include, but are not limited to, rainbow-like and red-"
+                 "green colour maps.",
+    },
+    "the eight-colour set and its order": {
+        "document": "style-guide.md",
+        "anchor": "The eight-colour set and its published order.",
+        "source": "Okabe & Ito, jfly.uni-koeln.de/color, 2002, revised 2008, "
+                  "page and Fig. 16 palette image both read",
+        "no_doi": "a web page on the J-fly site, never deposited; jfly.uni-"
+                  "koeln.de/color/",
+        "verified": "2026-12-22",
+        "quote": "For thin lines and small objects, use darker blue and "
+                 "orange is preferable to sky blue and yellow. [Fig. 16, "
+                 "R,G,B (0-255), rows 1-8:] Black (0,0,0), Orange "
+                 "(230,159,0), Sky Blue (86,180,233), bluish Green "
+                 "(0,158,115), Yellow (240,228,66), Blue (0,114,178), "
+                 "Vermilion (213,94,0), reddish Purple (204,121,167)",
+    },
+    "diverging maps for general use": {
+        "document": "style-guide.md",
+        "anchor": "The paper recommends one for general use, without a "
+                  "meaningful centre value; this guide follows Kovesi "
+                  "instead.",
+        "source": "Moreland, ISVC 2009, 92-103, read in full in the author's "
+                  "expanded version, not compared with the published one",
+        "doi": "10.1007/978-3-642-10520-3_9",
+        "verified": "2026-12-22",
+        "quote": "The map transitions from one color component to the other "
+                 "by passing through an unsaturated color (white or yellow)."
+                 " Diverging color maps are typically used to represent a "
+                 "scalar with a significant value at or near the median. ..."
+                 " We cannot expect there to be some significant median "
+                 "value that the diverging color map is designed to "
+                 "highlight. However, diverging color maps can better "
+                 "satisfy the requirements given in Section 3 than their "
+                 "sequential counterparts.",
+    },
+    "data-ink ratio definition": {
+        "document": "style-guide.md",
+        "anchor": "Tufte's quantity is data-ink over total ink",
+        "source": "Shukla & Parsons, arXiv:2009.02634v1, 2020, section 2. "
+                  "Tufte's book was not read",
+        "no_doi": "an arXiv preprint cited by its arXiv number, 2009.02634",
+        "verified": "2026-12-22",
+        "quote": "Tufte defined data-ink as \"the non-erasable core of a "
+                 "graphic, the non-redundant ink arranged in response to "
+                 "variation in the numbers represented\", and the data-ink "
+                 "ratio as the ratio of the data-ink over the total ink used"
+                 " in a graphic",
+    },
+    "a box plot hides multimodality": {
+        "document": "choosing-a-form.md",
+        "anchor": "multimodality is invisible in it (Wickham & Stryjewski, "
+                  "2011)",
+        "source": "Wickham & Stryjewski, 40 years of boxplots, preprint of 29"
+                  " November 2011, sections 1-3. Tukey's book was not read",
+        "no_doi": "an unpublished preprint on Wickham's site; "
+                  "vita.had.co.nz/papers/boxplots.pdf",
+        "verified": "2026-12-22",
+        "quote": "John Tukey introduced the box and whiskers plot as part of"
+                 " his toolkit for exploratory data analysis (Tukey, 1970), "
+                 "but it did not become widely known until formal "
+                 "publication (Tukey, 1977). ... multi-modality is "
+                 "particularly important, and yet completely invisible with "
+                 "the boxplot.",
+    },
+    "ggplot2's grammar and faceting": {
+        "document": "choosing-a-form.md",
+        "anchor": "How `ggplot2`'s grammar differs from Wilkinson's, and "
+                  "faceting.",
+        "source": "Wickham, JCGS 19(1), 3-28, 2010, the passages on Wilkinson"
+                  " and on faceting. Wilkinson's book was not read",
+        "doi": "10.1198/jcgs.2009.07098",
+        "verified": "2026-12-22",
+        "quote": "This article proposes an alternative parameterization of "
+                 "the grammar, based around the idea of building up a "
+                 "graphic from multiple layers of data. The grammar differs "
+                 "from Wilkinson's in its arrangement of the components ... "
+                 "Faceting is a more general case of the techniques known as"
+                 " conditioning, trellising, and latticing, and produces "
+                 "small multiples showing different subsets of the data.",
+    },
+    "Anscombe's quartet": {
+        "document": "choosing-a-form.md",
+        "anchor": "is four datasets with the same mean, standard deviation "
+                  "and correlation and very different plots",
+        "source": "Matejka & Fitzmaurice, CHI '17, 1290-1294, 2017, "
+                  "introduction. Anscombe (1973) was not read",
+        "doi": "10.1145/3025453.3025912",
+        "verified": "2026-12-22",
+        "quote": "Anscombe's Quartet is a set of four distinct datasets each"
+                 " consisting of 11 (x,y) pairs where each dataset produces "
+                 "the same summary statistics (mean, standard deviation, and"
+                 " correlation) while producing vastly different plots",
+    },
+    "overlapping intervals": {
+        "document": "choosing-a-form.md",
+        "anchor": "For independent estimates, non-overlapping 95% intervals "
+                  "do imply a difference significant at 0.05, but the "
+                  "converse fails",
+        "source": "Schenker & Gentleman, The American Statistician 55(3), "
+                  "182-186, 2001, abstract only",
+        "doi": "10.1198/000313001317097960",
+        "verified": "2026-12-22",
+        "quote": "under the common assumptions of consistency, asymptotic "
+                 "normality, and asymptotic independence of the estimates. "
+                 "Rejection of the null hypothesis by the method of "
+                 "examining overlap implies rejection by the standard "
+                 "method, whereas failure to reject by the method of "
+                 "examining overlap does not imply failure to reject by the "
+                 "standard method.",
+    },
     "dichromacy simulation for protan and deutan": {
         "document": "style-guide.md",
         "anchor": "The simulation `simulate` applies for protanopia and "
@@ -2135,6 +2296,38 @@ def test_every_external_claim_records_a_source_and_a_quote(claim):
     assert len(entry["quote"]) > 40, (
         f"{claim} quotes {entry['quote']!r}, which is too short to be the "
         "passage that supports the claim")
+
+
+def _reference_entries():
+    for name in ("style-guide.md", "choosing-a-form.md"):
+        refs = document(name).read_text(encoding="utf-8").split(
+            "\n## References\n")[1]
+        for entry in re.findall(r"(?ms)^- (.*?)(?=^- |\n\n|\Z)", refs):
+            yield name, " ".join(entry.split())
+
+
+@pytest.mark.parametrize("name, entry", list(_reference_entries()),
+                         ids=lambda v: v[:40])
+def test_every_reference_has_a_recorded_reading(name, entry):
+    """Twelve of 28 references once had none. A source goes in the list with a
+    quote and a note of how much of it was read, or it stays out."""
+    surname, year = entry.split(",")[0], re.search(r"\((\d{4})", entry)[1]
+    assert any(
+        claim["document"] == name
+        and ((claim.get("doi") or "-").lower() in entry.lower()
+             or (surname in claim["source"] and year in claim["source"]))
+        for claim in EXTERNAL_CLAIMS.values()), (
+        f"{name} cites {surname} ({year}) and EXTERNAL_CLAIMS has no entry")
+
+
+def test_the_okabe_ito_table_is_the_published_one():
+    """Fig. 16 of the J-fly page, in its order."""
+    published = [(0, 0, 0), (230, 159, 0), (86, 180, 233), (0, 158, 115),
+                 (240, 228, 66), (0, 114, 178), (213, 94, 0), (204, 121, 167)]
+    text = document("style-guide.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| ([1-8]) \| [^|]+ \| `(#[0-9A-F]{6})`", text, re.M)
+    assert [n for n, _ in rows] == list("12345678")
+    assert [tuple(bytes.fromhex(h[1:])) for _, h in rows] == published
 
 
 @pytest.mark.parametrize("claim", sorted(EXTERNAL_CLAIMS))

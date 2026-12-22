@@ -116,14 +116,14 @@ property of the form. An `imshow` heatmap measures 1.00 and would warn on every
 figure that has one. Colorbars are exempt, being a solid ramp by construction
 and nobody's design decision.
 
-**This is not the data-ink ratio.** Tufte's quantity is the share of ink that
-carries data. This one counts every non-background pixel in the rectangle,
-including frame, ticks, gridlines, and labels. The two move opposite ways under
-one edit: deleting gridlines raises the data-ink ratio and lowers this number. A
-high reading means saturation rather than decoration, so stripping furniture is
-not the fix. This guide states no data-ink rule of its own, partly because the
-empirical case for minimalism is weaker than its standing suggests (Bateman et
-al., in the references).
+**This is not the data-ink ratio.** Tufte's quantity is data-ink over total ink
+(as quoted by Shukla & Parsons, in the references). This one counts every
+non-background pixel in the rectangle, including frame, ticks, gridlines, and
+labels. The two move opposite ways under one edit: deleting gridlines raises the
+data-ink ratio and lowers this number. A high reading means saturation rather
+than decoration, so stripping furniture is not the fix. This guide states no
+data-ink rule of its own, partly because the empirical case for minimalism is
+weaker than its standing suggests (Bateman et al., in the references).
 
 The two ends fail differently.
 
@@ -211,9 +211,11 @@ white it clears 3:1 at 3.06. `tests/test_docs_match_code.py` now reads this
 table and checks every number against `contrast()`, so it cannot drift again.
 On a page that is not white, pass `--surface`.
 
-Two slots are held out. Yellow at 1.32:1 vanishes as a hairline, so it is
-for fills only. Black is a preference rather than a measurement, because it
-keeps "ink" unambiguous; take it as a series color if you want.
+Two slots are held out. Yellow at 1.32:1 vanishes as a hairline, so it is for
+fills only. Okabe and Ito say the same of thin lines, and also prefer blue to
+sky blue there, which the slot order below does not follow. Black is a
+preference rather than a measurement, because it keeps "ink" unambiguous; take
+it as a series color if you want.
 
 The remaining six, in canonical order: `#E69F00 #56B4E9 #009E73 #0072B2 #D55E00 #CC79A7`
 
@@ -391,7 +393,9 @@ The thresholds are empirical, measured across matplotlib's registry against
 disagreements, and the one known false positive are recorded in the design note
 that ships with the repository, at
 [`specs/2026-07-28-colormap-kind-gate-design.md`](https://github.com/narenp12/figure-gate/blob/main/specs/2026-07-28-colormap-kind-gate-design.md).
-The theory is Kovesi; see the references at the end.
+The premise is Kovesi's: lightness that moves one way induces a clear order.
+Back-travel tests that direction. It does not test his main requirement, that
+lightness change in equal steps.
 
 Passing the kind gate is not a quality verdict. `turbo` passes as diverging
 because its lightness profile is diverging-shaped. Its problem is hue banding,
@@ -822,13 +826,15 @@ Ink tokens live in `figure.mplstyle`, not here.
 
 ## References
 
-The colour rules above are not house preference. Each of the four colormap
-kinds, and the reason `misc` fails, comes from this literature.
+The four colormap kinds, and the case against a map whose lightness reverses
+repeatedly, come from this literature. The thresholds are this project's.
 
 - Kovesi, P. (2015). Good Colour Maps: How to Design Them. arXiv:1509.03700.
+  doi:10.48550/arXiv.1509.03700.
   Uniform incremental change in perceptual lightness as the governing
   requirement, with separate stated criteria for linear, diverging, rainbow and
-  cyclic maps. The back-travel measure is this criterion made mechanical.
+  cyclic maps. A diverging map is for data with a well defined reference
+  value, shown in a neutral colour.
 - Crameri, F., Shephard, G. E. & Heron, P. J. (2020). The misuse of colour in
   science communication. *Nature Communications* 11, 5444.
   doi:10.1038/s41467-020-19160-7. Why rainbow-like and red-green maps are still
@@ -859,8 +865,10 @@ kinds, and the reason `misc` fails, comes from this literature.
   corresponds to 41.6.
 - Moreland, K. (2009). Diverging Color Maps for Scientific Visualization. In
   *Advances in Visual Computing* (ISVC 2009), 92-103.
-  doi:10.1007/978-3-642-10520-3_9. The midpoint rule: never a hue at the centre,
-  and why a diverging map needs a meaningful zero to diverge around.
+  doi:10.1007/978-3-642-10520-3_9. A diverging map passes through an
+  unsaturated colour. The paper recommends one for general use, without a
+  meaningful centre value; this guide follows Kovesi instead. Read in the
+  author's expanded version.
 - Stone, M., Szafir, D. A. & Setlur, V. (2014). An Engineering Model for Color
   Difference as a Function of Size. In *Color and Imaging Conference* 22(1),
   253-258. doi:10.2352/CIC.2014.22.1.art00045. The size model. They fit the noticeable difference for 50% of
@@ -896,8 +904,10 @@ Five more, for claims the sections above make outside colour.
   11(5):8. doi:10.1167/11.5.8. The 0.2 degree start of the fluent range, and
   Times New Roman's 0.45 x-height fraction.
 
-- Tufte, E. R. (1983). *The Visual Display of Quantitative Information.*
-  Graphics Press. The data-ink ratio that `check_ink` is not.
+- Shukla, P. & Parsons, P. (2020). Data Visualization Practitioners'
+  Perspectives on Chartjunk. arXiv:2009.02634. Quotes the definition of the
+  data-ink ratio in Tufte's *The Visual Display of Quantitative Information*
+  (1983), which `check_ink` does not measure.
 
 - Potluri, V., Singanamalla, S., Tieanklin, N. & Mankoff, J. (2023). Notably
   Inaccessible: Data Driven Understanding of Data Science Notebook
