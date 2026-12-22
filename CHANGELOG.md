@@ -23,6 +23,11 @@ behind a threshold this project enforces.
 - `check_mark_contrast`, `MARK_CONTRAST_MIN = 3.0` and `MARK_CONTRAST_HUES`.
 - `audit_json`: `inputs.strict_accessibility`.
 - `EXTERNAL_CLAIMS["graphics contrast floor"]`.
+- `EXTERNAL_CLAIMS` entries for Viénot et al. (1999), Luo et al. (2006) and
+  Luo & Li (2013), and two `RETRACTED_CLAIMS` entries.
+- `style-guide.md` References: Luo & Li (2013).
+- `tests/test_cvd_oracle.py`: the protan and deutan matrices against the
+  published ones and the paper's Table II.
 - `check_figure.TYPE_CEILING_PT` (default `math.inf`), `VENUE_TYPE_CEILING_PT`
   (`nature`, `nature-column`: 7.0), `VENUE_PANEL_LABEL_PT` (`nature`,
   `nature-column`: 8.0) and
@@ -379,6 +384,16 @@ behind a threshold this project enforces.
   `docs/design.md`.
 
 ### Why it changed
+
+Two cited papers had no recorded reading. Viénot et al. (1999), read in full,
+gives the matrices `CVD` holds; with the paper's gamut compression added,
+`simulate` matches the 12 Table II colours tested. The compression is left out,
+and 958 of the 99626 hue pairs that clear `CVD_TARGET` would miss it with it in.
+The guide called that simulation "validated" for red-green deficiency and gave
+it as the reason tritan is not gated. The paper reports no observer test, and
+tritan uses a different model. Luo et al. (2006) was cited for a table with no
+record of anyone reading it; the constants now cite Luo & Li (2013), which
+prints them. No threshold moved.
 
 A figure with no description, or a pale yellow line on white, passed the audit,
 so a build could not enforce either. The mode is opt-in because a caption often

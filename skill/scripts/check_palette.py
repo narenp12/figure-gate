@@ -119,9 +119,9 @@ def linear_to_oklab(rgb: Sequence[float]) -> tuple[float, float, float]:
 # uniformity and never calibrated its metric against discrimination data, so a
 # distance of 8 in it is a number with no referent - you cannot look up what a
 # reader does at 8, and you cannot cite anyone who measured it. CAM02-UCS was
-# fitted by Luo, Cui & Li (2006) to the combined CIE discrimination datasets
-# precisely so that its Euclidean distance predicts perceived difference, which
-# is the only property a threshold can rest on.
+# fitted by Luo, Cui & Li (2006) to small and large colour-difference data so
+# that its Euclidean distance predicts perceived difference, which is the
+# property a threshold needs.
 #
 # The error this replaces was not a rounding error. Until 0.8.0 the separation
 # gates measured OKLab distance BETWEEN COLOUR-BLIND SIMULATIONS, which compounds
@@ -265,8 +265,8 @@ def _cam02ucs_from_post_adapted(
     chroma = t ** 0.9 * math.sqrt(j / 100.0) * (1.64 - 0.29 ** _N) ** 0.73
     colourfulness = chroma * _F_L ** 0.25
 
-    # The UCS compression, Luo, Cui & Li (2006) table 3: J' has c1 = 0.007 and
-    # M' has c2 = 0.0228.
+    # The UCS compression, from Luo & Li (2013), equation 2.6 and table 2.2:
+    # K_L = 1, c1 = 0.007 for J' and c2 = 0.0228 for M'.
     j_p = 1.7 * j / (1 + 0.007 * j)
     m_p = math.log(1 + 0.0228 * colourfulness) / 0.0228
     return j_p, m_p * math.cos(h), m_p * math.sin(h)
@@ -308,7 +308,17 @@ def contrast(hex_a: str, hex_b: str) -> float:
 
 
 # --- colorblind simulation (Vienot, Brettel & Mollon 1999, on linear RGB) ----
-
+#
+# Each matrix is the product of the paper's equations 4, 5 and 6.
+# `tests/test_cvd_oracle.py` rebuilds both from the published matrices and
+# checks them against the paper's Table II.
+#
+# The paper's step 2 is left out. It compresses the palette before projecting,
+# "to produce reduced colours that are included in the colour gamut of the
+# monitor"; `simulate` clips instead. The compression lowers most distances, so
+# this gate is the more lenient: of 124750 pairs of hues this file would accept
+# as series slots, 99626 clear CVD_TARGET and 958 of those would miss it with
+# step 2 in place.
 CVD = {
     "protan": ((0.11238, 0.88762, 0.0),
                (0.11238, 0.88762, 0.0),
@@ -968,8 +978,8 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     label = "all-pairs" if all_pairs else "adjacent"
 
     # Gate on protanopia and deuteranopia (~8% of males between them). Tritan is
-    # reported but not gated: it is ~0.01% prevalence, and no floor for it has
-    # been measured against the corpus.
+    # reported but not gated: a gate at CVD_TARGET fails Okabe-Ito's own orange
+    # against reddish purple, and no other floor has been measured.
     #
     # Swept over severity, not read at the endpoint: dichromacy is not the worst
     # case. Dichromacy is read under both models, Vienot's and Machado's own

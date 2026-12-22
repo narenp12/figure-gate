@@ -1374,6 +1374,22 @@ def test_the_rdbu_window_is_the_one_that_passes_the_palette_gates():
 # because that is where the surviving copy was.
 
 RETRACTED_CLAIMS = {
+    "the Vienot simulation being validated for red-green forms": {
+        "pattern": r"Vi[ée]not simulation is validated",
+        "instead": "tritan is not gated because a gate at CVD_TARGET would "
+                   "fail Okabe-Ito's own orange against reddish purple",
+        "why": "Vienot, Brettel & Mollon (1999) report no test with dichromat "
+               "observers, and tritan has not used that simulation since it "
+               "moved to Brettel 1997",
+        "retracted": "2026-12-22",
+    },
+    "CAM02-UCS fitted to combined CIE datasets": {
+        "pattern": r"combined CIE discrimination",
+        "instead": "fitted to small and large colour-difference data",
+        "why": "the paper's abstract names three types of discrimination data "
+               "and does not call them a CIE set",
+        "retracted": "2026-12-22",
+    },
     "no gate being known to raise": {
         "pattern": r"[Nn]o gate is known to raise",
         "instead": "check_series_color raised on 13 of 382 figures from the "
@@ -1652,6 +1668,54 @@ def test_the_page_scale_pattern_still_matches_the_docstrings_it_retired():
 # claim without repeating the search, and so an uncited external number fails.
 
 EXTERNAL_CLAIMS = {
+    "dichromacy simulation for protan and deutan": {
+        "document": "style-guide.md",
+        "anchor": "The simulation `simulate` applies for protanopia and "
+                  "deuteranopia, without the paper's gamut compression. The "
+                  "paper reports no test with dichromat observers.",
+        "source": "Viénot, Brettel & Mollon, Color Research & Application "
+                  "24(4), 243-252, 1999, read in full from the PDF on "
+                  "Mollon's laboratory site",
+        "doi": "10.1002/(SICI)1520-6378(199908)24:4%3C243::AID-COL5%3E3.0.CO;2-3",
+        "verified": "2026-12-22",
+        "quote": "In order to produce reduced colours that are included in the "
+                 "colour gamut of the monitor, we slightly reduce the colour "
+                 "domain of the initial palette. ... We propose replacement "
+                 "colourmaps for simulating protanopic vision and "
+                 "deuteranopic vision, which are the most severe cases of "
+                 "colour deficiency.",
+    },
+    "CAM02-UCS fitted to small and large differences": {
+        "document": "style-guide.md",
+        "anchor": "Luo, Cui and Li (2006) fitted to small and large colour "
+                  "differences",
+        "source": "Luo, Cui & Li, Color Research & Application 31(4), "
+                  "320-330, 2006, abstract only, as deposited at Crossref. "
+                  "The full text was not read",
+        "doi": "10.1002/col.20227",
+        "verified": "2026-12-22",
+        "quote": "three types of colour discrimination data sets: large- and "
+                 "small-magnitude colour differences under daylight "
+                 "illuminants and small-magnitude colour differences under "
+                 "illuminant A. ... One extension derived to fit all types of "
+                 "data can predict well for colour differences having a large "
+                 "range of difference magnitudes.",
+    },
+    "CAM02-UCS constants": {
+        "document": "style-guide.md",
+        "anchor": "Table 2.2 gives CAM02-UCS's constants. The large "
+                  "differences it was fitted to average 10 CIELAB ΔE",
+        "source": "Luo & Li, in Advanced Color Image Processing and Analysis, "
+                  "Springer, 2013, pp. 19-58, section 2.6.1",
+        "doi": "10.1007/978-1-4419-6190-7_2",
+        "verified": "2026-12-22",
+        "quote": "The former includes six data sets with a total 2,954 pairs, "
+                 "having an average 10 ΔEab* units over all the sets. ... "
+                 "[Table 2.2, CAM02-UCS:] KL 1.00, c1 0.007, c2 0.0228 ... "
+                 "Three colour spaces named CAM02-LCD, CAM02-SCD and "
+                 "CAM02-UCS were developed for large, small and combined "
+                 "large and small differences, respectively.",
+    },
     "graphics contrast floor": {
         "document": "gates.md",
         "anchor": "3:1 is WCAG 2.2's floor for graphics, not a measurement on "

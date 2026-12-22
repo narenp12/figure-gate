@@ -445,8 +445,8 @@ The gates are lightness band, chroma floor, CVD separation ≥ 10.5,
 normal-vision ≥ 21, and contrast ≥ 3:1. Separations are CAM02-UCS ΔE. CVD gating
 covers protanopia and deuteranopia, the red-green forms, which reach about 8% of
 European men and 4-6.5% of Chinese and Japanese men (Birch, in the references).
-Tritan is reported but not gated, because the Viénot simulation is validated for
-the red-green forms only. Surface defaults to white, and `--surface` sets a
+Tritan is reported but not gated, because a gate at the same floor would fail
+Okabe-Ito's own orange against reddish purple, at 10.1. Surface defaults to white, and `--surface` sets a
 tinted page.
 
 **Dichromacy is not the worst case, so the separation row is swept over
@@ -485,9 +485,9 @@ Before 0.8.0 that model could only sit beside the floors and be compared against
 them, because the floors were OKLab distances and OKLab has no calibrated
 metric. Its authors fitted it for hue uniformity and never against
 discrimination data, so a distance of 8 in it was a number with no referent.
-Since 0.8.0 the floors are CAM02-UCS, which Luo, Cui and Li (2006) fitted so
-that Euclidean distance predicts perceived difference, and the model is what
-they are derived from:
+Since 0.8.0 the floors are CAM02-UCS, which Luo, Cui and Li (2006) fitted to
+small and large colour differences so that Euclidean distance predicts perceived
+difference, and the model is what they are derived from:
 
 > One CAM02-UCS unit is a median **1.99 CIELAB ΔE\*ab** over the gamut this
 > validator accepts as series slots, so Stone et al.'s 10.4 is **5.23
@@ -845,11 +845,18 @@ kinds, and the reason `misc` fails, comes from this literature.
   checking the legibility of displays by dichromats. *Color Research &
   Application* 24(4), 243-252.
   https://doi.org/10.1002/(SICI)1520-6378(199908)24:4%3C243::AID-COL5%3E3.0.CO;2-3.
-  The dichromacy simulation `simulate` applies.
+  The simulation `simulate` applies for protanopia and deuteranopia, without the
+  paper's gamut compression. The paper reports no test with dichromat observers.
 - Luo, M. R., Cui, G. & Li, C. (2006). Uniform colour spaces based on CIECAM02
   colour appearance model. *Color Research & Application* 31(4), 320-330.
   doi:10.1002/col.20227. CAM02-UCS, the space the separation floors are
-  measured in.
+  measured in. Only the abstract was read; the constants come from the next
+  entry.
+- Luo, M. R. & Li, C. (2013). CIECAM02 and Its Recent Developments. In *Advanced
+  Color Image Processing and Analysis*, 19-58. Springer.
+  doi:10.1007/978-1-4419-6190-7_2. Table 2.2 gives CAM02-UCS's constants. The
+  large differences it was fitted to average 10 CIELAB ΔE, and `NORMAL_FLOOR`
+  corresponds to 41.6.
 - Moreland, K. (2009). Diverging Color Maps for Scientific Visualization. In
   *Advances in Visual Computing* (ISVC 2009), 92-103.
   doi:10.1007/978-3-642-10520-3_9. The midpoint rule: never a hue at the centre,
