@@ -34,6 +34,8 @@ neither should be quoted as evidence that these gates discriminate.
 
 import functools
 import itertools
+from pathlib import Path
+import re
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_hex
@@ -283,6 +285,27 @@ def test_style_sheet_warns_only_where_the_style_is_stock_like():
     styles = set(external_styles())
     assert fired("Style sheet") == STOCK_LIKE & styles
     assert not fired("Style sheet", hard_only=True)
+
+
+def test_the_design_page_states_the_sweep_counts():
+    """The counts in `docs/design.md` are parsed back out and compared with the
+    sweep. The page said both rows fired on all 28 after `check_style_sheet`
+    had stopped doing so. Exact only where the installed matplotlib ships the
+    28 styles the page counts."""
+    page = " ".join((Path(__file__).parents[1] / "docs" / "design.md")
+                    .read_text(encoding="utf-8").split())
+    fonts = re.search(r"`check_fonts` warns on (\d+) styles of (\d+)", page)
+    sheet = re.search(r"`check_style_sheet` warns on the (\d+) that .*? "
+                      r"passes the other (\d+)", page)
+    assert fonts and sheet, "docs/design.md no longer states the sweep counts"
+    n_fonts, total = map(int, fonts.groups())
+    warned, passed = map(int, sheet.groups())
+    assert warned + passed == total
+    styles = external_styles()
+    if len(styles) != total:
+        pytest.skip(f"the page counts {total} styles; {len(styles)} installed")
+    assert len(fired("Fonts")) == n_fonts
+    assert len(fired("Style sheet")) == warned
 
 
 def test_the_gates_that_fire_selectively_fire_for_a_stated_reason():

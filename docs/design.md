@@ -132,11 +132,11 @@ of them. Four of those styles are published by their authors as accessible under
 colour vision deficiency. The colour gate rejects none of those four, and
 rejects 21 of the 24 that make no such claim.
 
-The same sweep names what does *not* discriminate.
-`check_style_sheet` and `check_fonts` fire on 28 styles out of 28. The first asks
-whether this project's sheet is in effect, and the second asks for Type 42
-embedding; on anyone else's sheet both answers are known in advance. Both rows
-are advisory, and neither is evidence of anything about a figure.
+The same sweep names what does *not* discriminate. `check_fonts` warns on 28
+styles of 28: it asks for Type 42 embedding, which no stock style sets.
+`check_style_sheet` warns on the 11 that move at most one of its keys off stock
+and passes the other 17, having nothing to check. Both rows are advisory, and
+neither is evidence of anything about a figure.
 
 ## What the API promises
 
