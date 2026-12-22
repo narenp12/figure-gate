@@ -5674,11 +5674,29 @@ def test_the_ramps_matched_against_are_continuous_and_unorderable():
 
 # --- a gate that raises ------------------------------------------------------
 # `audit` catches an exception per gate, so a gate that raises costs its own row
-# and the caller keeps the rest. No gate is known to raise -- twenty adversarial
-# figures, including 3D, polar, all-NaN, infinite and zero-sized ones, found
-# none -- but these gates read deep matplotlib internals and `matplotlib>=3.8`
-# has no upper bound, so the version that breaks one is a version nobody has
-# released yet.
+# and the caller keeps the rest. One has raised on a stock figure: the test
+# below pins it. These gates read deep matplotlib internals and
+# `matplotlib>=3.8` has no upper bound, so another can.
+
+
+def test_an_unclosed_filled_outline_does_not_break_series_color():
+    """`Path.to_polygons` returns a plain list for an unclosed path with no
+    codes, and `_area_px` indexed it as an array. A colorbar's outline
+    can be one: 13 figures from 8 scripts in the matplotlib 3.11.1 gallery
+    lost the row."""
+    from matplotlib.patches import PathPatch
+    from matplotlib.path import Path as MplPath
+    fig, ax = plt.subplots()
+    ax.add_patch(PathPatch(MplPath([(0, 0), (1, 0), (1, 1), (0, 1)]),
+                           facecolor="#0072B2"))
+    ax.plot([0, 1], [0, 1], color="#D55E00")
+    fig.canvas.draw()
+    polys, filled = cf._area_px(ax.patches[0])
+    assert filled and len(polys) == 1
+    assert polys[0].shape == (5, 2), "the outline is closed"
+    detail = cf.check_series_color(fig)[1]
+    assert "2 data hues" in detail, detail
+    plt.close(fig)
 
 
 def _with_broken_gate(monkeypatch, *names):

@@ -92,6 +92,9 @@ It exits 0 when the checker correctly rejects that figure, so a build step can
 use it to verify the checker itself still works. If the broken figure passes,
 the command exits non-zero: that outcome means the checker is broken.
 
+An argument it does not recognise exits 2 and audits nothing. Version
+0.10.0 ignores it, runs the self-test and exits 0, and has no `--script`.
+
 ### Audit the figures a script draws
 
 ```bash
@@ -115,6 +118,9 @@ To audit a figure from Python, import `audit` or `report`. See
 [the API reference](api.md).
 
 ### Options
+
+`--help`
+:   Print the arguments and exit.
 
 `--venues`
 :   Print every venue's content width and exit. This flag is read before the

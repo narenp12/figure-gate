@@ -132,3 +132,35 @@ def test_the_cli_passes_arguments_after_a_double_dash(tmp_path):
     result = run_cli("--script", "plot.py", "--venue", "ieee-column",
                      "--", "Epoch", cwd=tmp_path)
     assert "Composition audit: out.png" in result.stdout, result.stderr
+
+
+@pytest.mark.parametrize("args, says", [
+    (["plot.py"], "--script plot.py"),
+    (["--scirpt", "plot.py"], "unrecognized arguments"),
+    (["--venue", "neurips"], "--script"),
+    (["--", "--n", "2"], "--script"),
+    (["--script"], "expected one argument"),
+])
+def test_arguments_it_cannot_act_on_exit_two(args, says, tmp_path):
+    """Each of these ran the self-test and exited 0, so a build step with a
+    mistyped flag passed without reading a figure."""
+    write(tmp_path, "raise SystemExit('the script ran')")
+    done = run_cli(*args, cwd=tmp_path)
+    assert done.returncode == 2, done.stdout + done.stderr
+    assert says in done.stderr
+    assert "self-test" not in done.stdout
+
+
+def test_help_prints_the_options_and_not_the_self_test(tmp_path):
+    done = run_cli("--help", cwd=tmp_path)
+    assert done.returncode == 0
+    for flag in ("--script", "--venue", "--venues", "--config"):
+        assert flag in done.stdout
+    assert "Composition audit" not in done.stdout
+
+
+def test_no_arguments_still_runs_the_self_test(tmp_path):
+    """The conda recipe's test and CI both call it bare."""
+    done = run_cli(cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert "correctly rejected" in done.stdout

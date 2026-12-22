@@ -98,9 +98,11 @@ figure. It takes its own severity: an advisory that crashed warns, a hard gate
 that crashed fails, because a gate that measured nothing has not cleared the
 figure.
 
-No gate is known to raise. Twenty adversarial figures, including 3D, polar,
-all-NaN, infinite, and zero-sized ones, found none. The handler is there anyway,
-because these gates read matplotlib internals that are free to move.
+One gate raised on figures this project did not write. Over 382 figures from 190
+scripts in the matplotlib 3.11.1 gallery, `check_series_color` raised on 13
+figures from 8 scripts, because `Path.to_polygons` can return a list where the
+gate expected an array. That is fixed. The gates read matplotlib internals that
+are free to move, so another may raise.
 
 ### A passing row looks the same as an absent one
 

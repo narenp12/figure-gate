@@ -4210,6 +4210,8 @@ def _area_px(artist: Any) -> tuple[list[np.ndarray], bool]:
     out = []
     for path in paths:
         for poly in path.to_polygons(closed_only=filled):
+            # A list, not an array, for an unclosed path with no codes.
+            poly = np.asarray(poly, dtype=float)
             poly = poly[np.isfinite(poly).all(axis=1)]
             if len(poly) >= 2:
                 out.append(poly)
@@ -6913,32 +6915,52 @@ def figures_from_script(path: Any, argv: Sequence[str] = (), *,
     return list(found.values())
 
 
-def _script_args(argv: Sequence[str]) -> tuple[str, str | None, list[str]]:
-    """`(script, venue, script_args)` from `--script PATH [--venue NAME] [-- ...]`."""
+def _parse_args(argv: Sequence[str]) -> Any:
+    """The command line as a namespace: `venues`, `config`, `script`, `venue`,
+    `script_argv`. Anything it cannot act on exits 2, because falling through
+    to the self-test exits 0 without reading the caller's figure."""
+    import argparse
+
     head, rest = list(argv), []
-    if "--" in head:
-        rest = head[head.index("--") + 1:]
-        head = head[:head.index("--")]
-    def value(flag: str) -> str | None:
-        if flag not in head:
-            return None
-        at = head.index(flag) + 1
-        if at >= len(head) or head[at].startswith("--"):
-            raise SystemExit(f"{flag} needs a value")
-        return head[at]
-    script = value("--script")
-    if script is None:
-        raise SystemExit("--script needs a value")
-    return script, value("--venue"), rest
+    split = "--" in head
+    if split:
+        at = head.index("--")
+        head, rest = head[:at], head[at + 1:]
+    ap = argparse.ArgumentParser(
+        prog="check-figure", allow_abbrev=False,
+        usage="%(prog)s [-h] [--venues | --config | "
+              "--script PATH [--venue NAME] [-- ARGS ...]]",
+        description="Audit the figures a matplotlib script draws. With no "
+                    "arguments, run the self-test on a deliberately bad figure.")
+    ap.add_argument("--script", metavar="PATH",
+                    help="run PATH and audit every figure it saves or leaves "
+                         "open; arguments after -- go to it")
+    ap.add_argument("--venue", metavar="NAME",
+                    help="the venue whose width and type limits apply")
+    ap.add_argument("--venues", action="store_true",
+                    help="list the venue names and widths")
+    ap.add_argument("--config", action="store_true",
+                    help="print the configuration in effect and its keys")
+    args, extra = ap.parse_known_args(head)
+    if extra:
+        hint = next((f"; to audit a script, use --script {a}" for a in extra
+                     if a.endswith(".py") and args.script is None), "")
+        ap.error("unrecognized arguments: " + " ".join(extra) + hint)
+    if args.script is None and (args.venue is not None or split):
+        ap.error("--venue and arguments after -- need --script PATH")
+    args.script_argv = rest
+    return args
 
 
 def main() -> None:
-    """Run the self-test. Exits 0 when the gate correctly rejects a bad figure,
-    so `check-figure` in a build verifies the checker itself is still working."""
+    """The `check-figure` command. With no arguments it runs the self-test and
+    exits 0 when the gate correctly rejects a bad figure, so a build can verify
+    the checker itself is still working."""
     import sys
+    args = _parse_args(sys.argv[1:])
     # Before the matplotlib import, not after: `--venues` prints a dict of
     # numbers and needs nothing installed to do it.
-    if "--venues" in sys.argv:
+    if args.venues:
         print("\nContent widths, in points. Pass one as venue= to audit().")
         print("Verify against `\\the\\textwidth` in your own document before "
               "trusting one for anything that matters.\n")
@@ -6950,7 +6972,7 @@ def main() -> None:
     # Same reason as `--venues`: reading a TOML file and listing the keys it may
     # set needs tomllib and nothing else. A project checking which file its build
     # picks up should not have to have matplotlib to find out.
-    if "--config" in sys.argv:
+    if args.config:
         found = find_config()
         if found is None:
             print("\nNo configuration file found at or above this directory.")
@@ -6984,13 +7006,13 @@ def main() -> None:
             "checks - each one reads geometry any library can report.") from None
 
     matplotlib.use("agg")
-    if "--script" in sys.argv:
-        script, venue, script_argv = _script_args(sys.argv[1:])
+    if args.script is not None:
+        script, venue = args.script, args.venue
         found = find_config()
         if found is not None:
             load_config(found)
             print(f"\nThresholds from {found}")
-        figures = figures_from_script(script, script_argv)
+        figures = figures_from_script(script, args.script_argv)
         if not figures:
             print(f"{script} built no figure, so nothing was audited",
                   file=sys.stderr)

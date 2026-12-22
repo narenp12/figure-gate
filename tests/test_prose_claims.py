@@ -890,6 +890,8 @@ UNRESOLVED_SPANS = {
     "cmasher.get_cmap_type()": "the oracle the kind thresholds were measured "
                                "against; an optional dev dependency, absent in "
                                "the runtime the skill ships into",
+    "--help": "argparse adds the flag, so no script spells it; "
+              "tests/test_script_route.py runs it",
     "plot.py": "the reader's own plotting script in the `--script` example; "
                "it exists in the reader's project, not in this repository",
     "loss.py": "the file the tutorial tells the reader to create; it exists "
@@ -1372,6 +1374,15 @@ def test_the_rdbu_window_is_the_one_that_passes_the_palette_gates():
 # because that is where the surviving copy was.
 
 RETRACTED_CLAIMS = {
+    "no gate being known to raise": {
+        "pattern": r"[Nn]o gate is known to raise",
+        "instead": "check_series_color raised on 13 of 382 figures from the "
+                   "matplotlib 3.11.1 gallery",
+        "why": "the twenty adversarial figures it rested on missed one. "
+               "test_an_unclosed_filled_outline_does_not_break_series_color "
+               "pins it",
+        "retracted": "2026-12-22",
+    },
     "autoscaled small multiples landing well inside a span ratio of 2": {
         "pattern": r"lands? well inside 2",
         "instead": "3 of 900 seeded same-process small multiples join no "

@@ -355,12 +355,34 @@ behind a threshold this project enforces.
   range is neutral"; a paragraph reports Correll et al.'s Experiment One.
   `SKILL.md`'s dot-plot reason is the misstated ratio.
 
+#### Fixed
+
+- `check-figure` exits 2 on an argument it does not recognise, on `--venue` or
+  `--` without `--script`, and on a bare script path. `--help` prints the
+  options.
+- `_area_px` reads the plain list `Path.to_polygons` returns for an unclosed
+  path with no codes. `check_series_color` raised `TypeError` on it.
+- `docs/design.md`: the Style sheet count is 11 of 28, and "no gate is known to
+  raise" is retracted. `test_the_design_page_states_the_sweep_counts` reads the
+  counts back; `RETRACTED_CLAIMS["no gate being known to raise"]` holds the
+  other.
+
 #### Removed
 
 - `test_the_stated_test_count_is_the_real_one`, and the suite size in
   `docs/design.md`.
 
 ### Why it changed
+
+`check-figure plot.py`, `check-figure --help` and any mistyped flag ran the
+self-test and exited 0, so a build step with a typo passed without reading a
+figure. Bare `check-figure` keeps the self-test, which CI and the conda recipe
+call.
+
+A run over 190 scripts from matplotlib 3.11.1's gallery, which draw 382 figures,
+lost the Series color row on 13 figures from 8 scripts to the `TypeError`. With
+the fix, 9 of the 13 pass that row and 4 fail it on their colours. No other row
+changed.
 
 A PASS row read as evidence when the row had measured nothing. Over the 25
 corpus figures, `make sweep` counts those passes at Colormap kind 20, Mark ratio
