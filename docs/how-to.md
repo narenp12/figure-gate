@@ -189,6 +189,20 @@ The row passes at 60 characters or more. If your document's caption already
 carries the description, you can leave the row: it is advisory and never fails
 a build.
 
+## Block a build on accessibility
+
+Run the script that draws the figure in strict mode, as a build step:
+
+```bash
+python check_figure.py --script plot.py --strict-accessibility
+```
+
+It exits 1 on a missing description or a mark under 3:1. Run it from CI or a
+commit hook, not from the instructions given to a coding agent: an agent can
+skip an instruction. Someone still has to read the description, because the row
+checks its length and not its truth.
+[Strict accessibility](gates.md#strict-accessibility) lists what is not measured.
+
 ## Read one row, or call one gate
 
 Audit the figure and take the row you want. `audit` normalises the canvas, so a

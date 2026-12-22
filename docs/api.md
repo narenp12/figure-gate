@@ -163,3 +163,5 @@ the page arithmetic. `audit` supplies all of them.
 ::: check_figure.check_fonts
 
 ::: check_figure.check_alt_text
+
+::: check_figure.check_mark_contrast

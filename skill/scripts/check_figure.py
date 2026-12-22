@@ -85,7 +85,8 @@ __all__ = [
     "MARK_RIDE_TOL_PX", "MARK_RIDE_FRAC_MIN", "SERIES_ENCLOSED_FRAC",
     "TEXT_CLUTTER_MAX", "TEXT_BLEND_TOL", "TEXT_EDGE_WINDOW", "TEXT_EDGE_TOL",
     "TEXT_BACKDROP_MIN_SHARE", "TEXT_FOOTPRINT_MIN_PX", "TEXT_CONTRAST_MIN",
-    "TEXT_CONTRAST_MIN_LARGE", "LARGE_TEXT_PT", "LARGE_TEXT_BOLD_PT",
+    "TEXT_CONTRAST_MIN_LARGE", "MARK_CONTRAST_MIN", "MARK_CONTRAST_HUES",
+    "LARGE_TEXT_PT", "LARGE_TEXT_BOLD_PT",
     "BOLD_WEIGHT_MIN", "TYPE_FLOOR_PT", "XHEIGHT_FLOOR_PT", "TYPE_CEILING_PT", "MATH_SCRIPT_FLOOR_PT",
     "PLACED_FRAC_WARN", "LINE_FLOOR_PT", "FURNITURE_FLOOR_PT",
     "BANKING_SLOPE_MAX", "BANKING_MIN_POINTS",
@@ -106,8 +107,9 @@ __all__ = [
     "RAMP_SPACING_TOL", "RAMP_MIN_STEPS", "check_colormap", "check_fonts",
     "ALT_TEXT_ATTR", "ALT_TEXT_MIN_CHARS", "describe",
     "ALT_TEXT_KEY_BY_SUFFIX", "ALT_TEXT_KEY_DEFAULT",
-    "ALT_TEXT_UNSUPPORTED_SUFFIXES", "alt_metadata", "check_alt_text",
-    "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES", "GATE_LABELS",
+    "ALT_TEXT_UNSUPPORTED_SUFFIXES", "alt_metadata", "check_alt_text", "check_mark_contrast",
+    "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES", "ACCESSIBILITY_GATES",
+    "GATE_LABELS",
     "audit", "report", "AUDIT_SCHEMA", "audit_json", "self_test_figure",
     "figures_from_script", "main",
 ]
@@ -371,6 +373,15 @@ TEXT_FOOTPRINT_MIN_PX = 60
 # PAGE) does.
 TEXT_CONTRAST_MIN = 4.5
 TEXT_CONTRAST_MIN_LARGE = 3.0
+# WCAG 2.2 SC 1.4.11, read by `check_mark_contrast`, which only
+# `strict_accessibility` runs. A standard's number, not a measured one: WCAG
+# takes 3:1 from ISO 9241-3 and ANSI/HFS 100-1988, where it is a minimum for
+# text and normal vision, and carries it to graphics by analogy with large
+# text. No experiment on chart marks is cited there.
+MARK_CONTRAST_MIN = 3.0
+# The slots of `figure.mplstyle` that clear it on white. They also clear
+# `check_palette.check` over all pairs.
+MARK_CONTRAST_HUES = ("#009E73", "#0072B2", "#D55E00", "#CC79A7")
 # The sizes at which WCAG calls text large, ON PAGE. They select which of the
 # two floors above applies, so they are thresholds in their own right.
 LARGE_TEXT_PT = 18.0
@@ -6421,6 +6432,153 @@ def check_alt_text(fig: Figure) -> tuple[bool | str, str]:
     return True, f"described in {len(text)} characters"
 
 
+def _check_alt_text_required(fig: Figure) -> tuple[bool | str, str]:
+    """`check_alt_text`, failing where it warns, for a figure with no caption
+    to lean on."""
+    status, detail = check_alt_text(fig)
+    if status is True:
+        return status, detail
+    return False, detail.replace(
+        ", or ignore this row if the caption already describes the figure", "")
+
+
+def _ground_rgb(fig: Figure, ax: Axes) -> tuple[float, float, float]:
+    """The colour behind a panel's marks, 0-1: the page, then the figure's
+    face, then the face of each axes sharing the panel's frame. A twin hides
+    its own face, so its marks sit on its host's."""
+    from matplotlib.colors import to_rgba
+    layers = [to_rgba(fig.get_facecolor())]
+    owner = ax.figure
+    if owner is not None and owner is not fig:
+        layers.append(to_rgba(owner.get_facecolor()))
+    here = ax.get_position().bounds
+    for other in _all_axes(fig):
+        if (other is ax or (other.figure is owner and max(
+                abs(a - b) for a, b in zip(other.get_position().bounds, here))
+                <= FRAME_TOL)):
+            if other.get_visible() and other.axison and other.patch.get_visible():
+                layers.append(to_rgba(other.get_facecolor()))
+    ground = (1.0, 1.0, 1.0)
+    for layer in layers:
+        ground = _over(layer[:3], layer[3], ground)
+    return ground
+
+
+def _paints(artist: Any) -> list[list[tuple[float, ...]]]:
+    """The RGBA paints of each element an artist draws. One element is a line
+    with its markers, a patch, or one member of a collection; its face and its
+    edge are two paints, and either can make it visible."""
+    import numpy as np
+    from matplotlib.collections import Collection
+    from matplotlib.colors import to_rgba
+    from matplotlib.lines import Line2D
+    if isinstance(artist, Line2D):
+        alpha = artist.get_alpha()
+        out = []
+        stroke = str(artist.get_linestyle()).strip().lower()
+        if stroke not in ("none", "", " ") and artist.get_linewidth() > 0:
+            out.append(to_rgba(artist.get_color(), alpha))
+        if not _no_marker(artist.get_marker()):
+            if str(artist.get_fillstyle()) != "none":
+                out.append(to_rgba(artist.get_markerfacecolor(), alpha))
+            if artist.get_markeredgewidth() > 0:
+                out.append(to_rgba(artist.get_markeredgecolor(), alpha))
+        elements = [out]
+    elif isinstance(artist, Collection):
+        faces = [to_rgba(c) for c in artist.get_facecolor()]
+        edges = [to_rgba(c) for c in artist.get_edgecolor()]
+        # `EventCollection.get_linewidth` returns one number, not a list.
+        widths = [float(w) for w in np.atleast_1d(artist.get_linewidth())]
+        widths = widths or [0.0]
+        # Cycled independently by matplotlib, so an element is a triple.
+        elements = [
+            ([faces[k % len(faces)]] if faces else [])
+            + ([edges[k % len(edges)]]
+               if edges and widths[k % len(widths)] > 0 else [])
+            for k in range(max(len(faces), len(edges)))]
+    else:
+        out = [artist.get_facecolor()] if artist.get_fill() else []
+        if artist.get_linewidth() > 0:
+            out.append(artist.get_edgecolor())
+        elements = [out]
+    kept = [tuple(p for p in el if p[3] > 0) for el in elements]
+    return [list(el) for el in dict.fromkeys(kept) if el]
+
+
+def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
+    """Whether each categorical mark reaches `MARK_CONTRAST_MIN` against the
+    ground of its panel, with transparency applied. Run by
+    `strict_accessibility` only.
+
+    A mark passes when its face or its edge reaches the floor, so a dark
+    outline carries a pale fill. A direct label does not excuse a mark: WCAG
+    exempts a graphic whose values are also given as text, and a label that
+    names a series gives no values.
+
+    Not measured, so a pass does not cover it: gridlines, marks in
+    `INK_TOKENS`, contrast between touching marks, and the colours inside an
+    image. Marks over an image or a filled colormap, and marks coloured by
+    value, warn as not measured. The ratio is compared unrounded, as WCAG
+    asks.
+    """
+    import math
+
+    from matplotlib.colors import to_hex
+    from matplotlib.collections import LineCollection, PathCollection
+
+    found: dict[str, list[int]] = {}
+    unmeasured: list[str] = []
+    measured = 0
+    for i, ax in enumerate(_all_axes(fig)):
+        if not ax.get_visible():
+            continue
+        mapped = [c for c in ax.collections if c.get_visible()
+                  and c.get_array() is not None]
+        by_value = [c for c in mapped
+                    if isinstance(c, (LineCollection, PathCollection))]
+        marks = [artist for artist, *_ in _data_artists(ax)]
+        if by_value:
+            unmeasured.append(f"ax{i} has marks coloured by value")
+        if marks and (len(mapped) > len(by_value)
+                      or any(im.get_visible() for im in ax.images)):
+            unmeasured.append(f"ax{i} has marks over an image or a colormap")
+            continue
+        ground = _ground_rgb(fig, ax)
+        behind = [255 * g for g in ground]
+        for artist in marks:
+            for paints in _paints(artist):
+                measured += 1
+                best, paint = max(
+                    (_contrast_255([255 * c for c in _over(p[:3], p[3], ground)],
+                                   behind), p) for p in paints)
+                if best < MARK_CONTRAST_MIN:
+                    alpha = f" at alpha {paint[3]:.2g}" if paint[3] < 1 else ""
+                    # Floored, so 2.996 cannot print as the 3.00 it misses.
+                    said = (f"{to_hex(paint)}{alpha} at "
+                            f"{math.floor(best * 100) / 100:.2f}:1")
+                    panels = found.setdefault(said, [])
+                    if i not in panels:
+                        panels.append(i)
+    skipped = "; not measured: " + ", ".join(unmeasured) if unmeasured else ""
+    if found:
+        return False, (
+            f"under {MARK_CONTRAST_MIN}:1 on the ground: "
+            + "; ".join(", ".join(f"ax{i}" for i in where) + ": " + said
+                        for said, where in found.items())
+            + skipped + "  [FIX] outline the mark in a dark edge, or use a "
+            "darker hue; on white "
+            + ", ".join(MARK_CONTRAST_HUES) + " clear it  [WHY] WCAG 2.2 "
+            "SC 1.4.11: a reader with low vision may not see the mark at all")
+    if unmeasured:
+        return "warn", ((f"{measured} marks reach {MARK_CONTRAST_MIN}:1"
+                         if measured else "no mark measured")
+                        + skipped + "  [FIX] check those marks by eye, or "
+                        "give them a dark edge")
+    if not measured:
+        return True, NOTHING_TO_CHECK + "no categorical marks"
+    return True, f"{measured} marks reach {MARK_CONTRAST_MIN}:1 on the ground"
+
+
 def _rc_equal(a: Any, b: Any) -> bool:
     """Two rcParams values compared, a numpy array of comparisons folded."""
     same = a == b
@@ -6566,6 +6724,14 @@ GATES = (
 
 ADVISORY_GATES = _advisory_gates()
 
+# What `strict_accessibility` runs after the rest of `GATES`. The first stands
+# in for the advisory row of the same name. Kept out of `GATES`, so the default
+# audit returns the rows it always has.
+ACCESSIBILITY_GATES = (
+    Gate("Alt text", _check_alt_text_required),
+    Gate("Mark contrast", check_mark_contrast),
+)
+
 # The name `report` prints for a row, where a gate sets one. `audit`, the JSON
 # and `suggest_fixes` keep `Gate.name`.
 GATE_LABELS = {gate.name: gate.label for gate in GATES if gate.label}
@@ -6575,6 +6741,7 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
           *,
           context_axes: Sequence[Axes] | None = None,
           venue: str | None = None,
+          strict_accessibility: bool = False,
           ) -> tuple[bool, list[tuple[str, bool | str, str]]]:
     """Run every gate over a figure. Returns `(ok, rows)`.
 
@@ -6609,18 +6776,22 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
         placed_frac: Fraction of the content width the figure is placed at.
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
+        strict_accessibility: Fail a missing or short description, and add
+            the `Mark contrast` row. See `ACCESSIBILITY_GATES`.
 
     Returns:
         `(ok, rows)`. `rows` are `(label, status, detail)`, one per gate, in
         report order; `ok` is False only when a row is a hard False.
     """
     with _measuring(fig):
-        rows = _rows(fig, scale, placed_frac, venue, context_axes)
+        rows = _rows(fig, scale, placed_frac, venue, context_axes,
+                     strict_accessibility)
     return all(s is not False for _, s, _ in rows), rows
 
 
 def _rows(fig: Figure, scale: float | None, placed_frac: float,
           venue: str | None, context_axes: Sequence[Axes] | None,
+          strict_accessibility: bool = False,
           ) -> list[tuple[str, bool | str, str]]:
     """Every gate's row, measured on one canvas at `MEASURE_DPI`.
 
@@ -6637,7 +6808,12 @@ def _rows(fig: Figure, scale: float | None, placed_frac: float,
     # renderer to a `scale` parameter the moment a signature was reordered,
     # which is a wrong number rather than an exception.
     rows: list[tuple[str, bool | str, str]] = []
-    for gate in GATES:
+    gates: tuple[Gate, ...] = GATES
+    if strict_accessibility:
+        hard = {gate.name for gate in ACCESSIBILITY_GATES}
+        gates = (*(g for g in GATES if g.name not in hard),
+                 *ACCESSIBILITY_GATES)
+    for gate in gates:
         try:
             status, detail = gate.func(
                 fig, **{n: available[n] for n in gate.needs})
@@ -6668,7 +6844,8 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
            placed_frac: float = 1.0,
            *,
            context_axes: Sequence[Axes] | None = None,
-           venue: str | None = None, suggest: bool = False) -> bool:
+           venue: str | None = None, suggest: bool = False,
+           strict_accessibility: bool = False) -> bool:
     """`audit()`, printed. Returns the same `ok` bool and nothing else.
 
     The arguments are `audit`'s, plus `name` for the heading. Advisory rows
@@ -6696,13 +6873,17 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
         suggest: Print `suggest_fixes` remedies under the table.
+        strict_accessibility: Fail a missing or short description, and add
+            the `Mark contrast` row. See `ACCESSIBILITY_GATES`.
 
     Returns:
         `audit`'s `ok` bool. Advisory rows print as WARN without changing it.
     """
     ok, rows = audit(fig, scale, placed_frac,
-                     context_axes=context_axes, venue=venue)
-    print(f"\nComposition audit{': ' + name if name else ''}")
+                     context_axes=context_axes, venue=venue,
+                     strict_accessibility=strict_accessibility)
+    mode = " (strict accessibility)" if strict_accessibility else ""
+    print(f"\nComposition audit{mode}{': ' + name if name else ''}")
     warned = False
     for name, status, detail in rows:
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
@@ -6764,7 +6945,8 @@ def audit_json(fig: Figure, scale: float | None = None,
                *,
                name: str = "",
                context_axes: Sequence[Axes] | None = None,
-               venue: str | None = None) -> str:
+               venue: str | None = None,
+               strict_accessibility: bool = False) -> str:
     """`audit()`, as a JSON document. Returns the text, and prints nothing.
 
     `report` is for a person reading a terminal; this is for a build that has to
@@ -6804,6 +6986,8 @@ def audit_json(fig: Figure, scale: float | None = None,
         name: Recorded as `inputs.name`, for telling stored artifacts apart.
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
+        strict_accessibility: Fail a missing or short description, and add
+            the `Mark contrast` row. See `ACCESSIBILITY_GATES`.
 
     Returns:
         A JSON object as text, with `schema`, `tool`, `ok`, `inputs` and `rows`.
@@ -6811,7 +6995,8 @@ def audit_json(fig: Figure, scale: float | None = None,
     import json
 
     ok, rows = audit(fig, scale, placed_frac,
-                     context_axes=context_axes, venue=venue)
+                     context_axes=context_axes, venue=venue,
+                     strict_accessibility=strict_accessibility)
     return json.dumps({
         "schema": AUDIT_SCHEMA,
         "tool": "check_figure",
@@ -6825,6 +7010,7 @@ def audit_json(fig: Figure, scale: float | None = None,
                       else page_scale(fig, placed_frac, venue)),
             "figsize_in": list(fig.get_size_inches()),
             "context_axes": 0 if context_axes is None else len(context_axes),
+            "strict_accessibility": strict_accessibility,
         },
         "rows": _rows_json(rows),
     }, indent=2)
@@ -6929,7 +7115,8 @@ def _parse_args(argv: Sequence[str]) -> Any:
     ap = argparse.ArgumentParser(
         prog="check-figure", allow_abbrev=False,
         usage="%(prog)s [-h] [--venues | --config | "
-              "--script PATH [--venue NAME] [-- ARGS ...]]",
+              "--script PATH [--venue NAME] [--strict-accessibility] "
+              "[-- ARGS ...]]",
         description="Audit the figures a matplotlib script draws. With no "
                     "arguments, run the self-test on a deliberately bad figure.")
     ap.add_argument("--script", metavar="PATH",
@@ -6937,6 +7124,9 @@ def _parse_args(argv: Sequence[str]) -> Any:
                          "open; arguments after -- go to it")
     ap.add_argument("--venue", metavar="NAME",
                     help="the venue whose width and type limits apply")
+    ap.add_argument("--strict-accessibility", action="store_true",
+                    help="fail a figure with no description, or with a mark "
+                         "under 3:1 against its background")
     ap.add_argument("--venues", action="store_true",
                     help="list the venue names and widths")
     ap.add_argument("--config", action="store_true",
@@ -6946,8 +7136,10 @@ def _parse_args(argv: Sequence[str]) -> Any:
         hint = next((f"; to audit a script, use --script {a}" for a in extra
                      if a.endswith(".py") and args.script is None), "")
         ap.error("unrecognized arguments: " + " ".join(extra) + hint)
-    if args.script is None and (args.venue is not None or split):
-        ap.error("--venue and arguments after -- need --script PATH")
+    if args.script is None and (args.venue is not None or split
+                                or args.strict_accessibility):
+        ap.error("--venue, --strict-accessibility and arguments after -- "
+                 "need --script PATH")
     args.script_argv = rest
     return args
 
@@ -7017,7 +7209,9 @@ def main() -> None:
             print(f"{script} built no figure, so nothing was audited",
                   file=sys.stderr)
             raise SystemExit(2)
-        passed = [report(fig, name, venue=venue) for name, fig in figures]
+        passed = [report(fig, name, venue=venue,
+                         strict_accessibility=args.strict_accessibility)
+                  for name, fig in figures]
         raise SystemExit(0 if all(passed) else 1)
 
     composed = report(self_test_figure(), "self-test (expected: FAIL)")

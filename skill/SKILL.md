@@ -269,6 +269,11 @@ type also separates it. Without it, a figure on matplotlib's default `tab10`
 cycle passes every composition row while its orange and green sit at CAM02-UCS
 ΔE 1.6 under protanopia, against a floor of 10.5.
 
+**Strict accessibility is opt-in.** `--script plot.py --strict-accessibility`
+fails a missing description and any mark under 3:1 on its background, where a
+direct label is no excuse. Do not report a pass as "accessible": the row checks
+a description's length, not its truth.
+
 **WARN is not FAIL.** A sub-3:1 hue is legal *if* it carries a visible direct
 label, and a saturated panel is fine *if* it is a heatmap. Read the row and
 decide rather than skimming past it. The context-dependent checks warn instead

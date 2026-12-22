@@ -122,6 +122,11 @@ To audit a figure from Python, import `audit` or `report`. See
 `--help`
 :   Print the arguments and exit.
 
+`--strict-accessibility`
+:   With `--script`, fail a figure that has no description or has a mark under
+    3:1 against its background. See
+    [Strict accessibility](gates.md#strict-accessibility).
+
 `--venues`
 :   Print every venue's content width and exit. This flag is read before the
     matplotlib import, so it works on a machine with no matplotlib installed.

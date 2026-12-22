@@ -57,6 +57,7 @@ GATE = {
     "test_thresholds_are_constants",  # the AST sweep over both modules
     "test_example",                   # demo and gallery, through their own gates
     "test_config",                    # the threshold file, read and refused
+    "test_strict_accessibility",      # the opt-in rows, one defect each
     "test_script_route",              # a script's figures, collected and audited
     "test_tutorial",                  # the tutorial's figures, row by row
 }

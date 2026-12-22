@@ -17,6 +17,12 @@ behind a threshold this project enforces.
 
 #### Added
 
+- `strict_accessibility` on `audit`, `report` and `audit_json`, and
+  `--strict-accessibility` on the command line. It runs `ACCESSIBILITY_GATES`:
+  `Alt text` fails where it warned, and `Mark contrast` is new.
+- `check_mark_contrast`, `MARK_CONTRAST_MIN = 3.0` and `MARK_CONTRAST_HUES`.
+- `audit_json`: `inputs.strict_accessibility`.
+- `EXTERNAL_CLAIMS["graphics contrast floor"]`.
 - `check_figure.TYPE_CEILING_PT` (default `math.inf`), `VENUE_TYPE_CEILING_PT`
   (`nature`, `nature-column`: 7.0), `VENUE_PANEL_LABEL_PT` (`nature`,
   `nature-column`: 8.0) and
@@ -373,6 +379,12 @@ behind a threshold this project enforces.
   `docs/design.md`.
 
 ### Why it changed
+
+A figure with no description, or a pale yellow line on white, passed the audit,
+so a build could not enforce either. The mode is opt-in because a caption often
+is the description, and because 15 of the 25 example figures fail Mark contrast,
+14 of them on the style sheet's orange or sky blue. Over the 382 matplotlib
+gallery figures, 115 fail it and 41 warn.
 
 `check-figure plot.py`, `check-figure --help` and any mistyped flag ran the
 self-test and exited 0, so a build step with a typo passed without reading a

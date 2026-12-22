@@ -1652,6 +1652,26 @@ def test_the_page_scale_pattern_still_matches_the_docstrings_it_retired():
 # claim without repeating the search, and so an uncited external number fails.
 
 EXTERNAL_CLAIMS = {
+    "graphics contrast floor": {
+        "document": "gates.md",
+        "anchor": "3:1 is WCAG 2.2's floor for graphics, not a measurement on "
+                  "charts",
+        "source": "W3C, Understanding SC 1.4.11 Non-text Contrast and "
+                  "Understanding SC 1.4.3 Contrast (Minimum), WCAG 2.2, both "
+                  "read in full. ISO 9241-3 and ANSI/HFES 100-1988, which "
+                  "1.4.3 cites for the ratio, were not read",
+        "no_doi": "W3C publishes no DOI; "
+                  "w3.org/WAI/WCAG22/Understanding/non-text-contrast",
+        "verified": "2026-12-22",
+        "quote": "The requirements and rationale are similar to those for "
+                 "large text in 1.4.3 Contrast (Minimum). ... The lines should "
+                 "have 3:1 contrast against their background. ... If the "
+                 "values of the pie chart slices were also presented in a "
+                 "conforming manner, the slices would not be required for "
+                 "understanding. [1.4.3:] A contrast ratio of 3:1 is the "
+                 "minimum level recommended by [ISO-9241-3] and "
+                 "[ANSI-HFES-100-1988] for standard text and vision.",
+    },
     "arc length banking": {
         "document": "choosing-a-form.md",
         "anchor": "minimises the arc length of the panel's strokes",

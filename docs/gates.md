@@ -194,6 +194,37 @@ the two strings and no fix.
 | Fonts | Set `pdf.fonttype` and `ps.fonttype` to 42 | yes |
 | Alt text | `describe(fig, "...")`, then pass `alt_metadata(fig, path)` to `savefig` | yes |
 
+## Strict accessibility
+
+`audit(fig, strict_accessibility=True)`, or `--strict-accessibility` on the
+command line, changes two rows. The default audit is unchanged.
+
+| Row | Constant | Fails when |
+| --- | --- | --- |
+| Alt text | `ALT_TEXT_MIN_CHARS = 60` | no description is attached, or it is under 60 characters |
+| Mark contrast | `MARK_CONTRAST_MIN = 3.0` | neither the face nor the edge of a mark reaches 3:1 against its panel's background, with transparency applied |
+
+A pass does not mean the figure is accessible:
+
+- Alt text is measured by length. A false description passes.
+- Gridlines, colors inside an image, and contrast between touching marks are not
+  measured. Marks over an image, and marks colored by value, warn.
+- A direct label does not excuse a pale mark. W3C exempts a chart part when its
+  values are also given as text, and a series name gives none.
+
+3:1 is WCAG 2.2's floor for graphics, not a measurement on charts. W3C takes it
+from two display standards, where it is a minimum for text and normal vision,
+and applies it to graphics by analogy with large text.
+
+Orange `#E69F00` and sky blue `#56B4E9`, the first two slots of
+`figure.mplstyle`, are under it on white. 15 of the 25 example figures fail the
+row. `MARK_CONTRAST_HUES` holds the four slots that clear it:
+
+```python
+from cycler import cycler
+plt.rcParams["axes.prop_cycle"] = cycler(color=check_figure.MARK_CONTRAST_HUES)
+```
+
 ## Thresholds
 
 Every threshold is a module-level constant. To change one, see
