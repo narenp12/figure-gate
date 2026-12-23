@@ -13,6 +13,7 @@ daltonlens is a dev-group dependency and is never imported by anything under
 
 import importlib.util
 import random
+from pathlib import Path
 
 import pytest
 
@@ -143,7 +144,7 @@ def test_leaving_out_the_vienot_compression_is_the_lenient_choice():
 
     now, compressed = clears(False), clears(True)
     lost = sum(a and not b for a, b in zip(now, compressed))
-    source = " ".join(open(cp.__file__, encoding="utf-8").read()
+    source = " ".join(Path(cp.__file__).read_text(encoding="utf-8")
                       .replace("\n#", " ").split())
     assert (f"of {len(now)} pairs of hues this file would accept as series "
             f"slots, {sum(now)} clear CVD_TARGET and {lost} of those would "
