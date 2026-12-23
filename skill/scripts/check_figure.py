@@ -4631,7 +4631,9 @@ def bars_rest_on_a_shared_edge(ax: Axes, vertical: bool) -> bool:
     too loose: a four-step waterfall had two segments land on the same edge by
     arithmetic. So every rectangle off the modal edge has to *stand on* the top
     of another one in its own column, which is what stacking is and what
-    floating is not.
+    floating is not. "In its column" means its centre lies inside the other's
+    width: a stack's layers need not have equal widths, and positions computed
+    two ways differ in the last bit.
 
     This is deliberately narrower than the detection path that reads a heap of
     loose rectangles, which has to decide whether they are a bar chart *at all*
@@ -4659,10 +4661,43 @@ def bars_rest_on_a_shared_edge(ax: Axes, vertical: bool) -> bool:
     if not tol:
         return True
     key, _ = Counter(round(base_of(p) / tol) for p in rects).most_common(1)[0]
-    tops = {(cross_of(p), round((base_of(p) + span_of(p)) / tol)) for p in rects}
-    return all(round(base_of(p) / tol) == key
-               or (cross_of(p), round(base_of(p) / tol)) in tops
-               for p in rects)
+
+    # By rounded top, so a histogram of n bars is not n^2 comparisons.
+    tops: dict[int, list[tuple[float, float, float]]] = {}
+    for p in rects:
+        top = base_of(p) + span_of(p)
+        side, width = cross_of(p)
+        tops.setdefault(round(top / tol), []).append(
+            (top, min(side, side + width), max(side, side + width)))
+
+    def grounded(p: Any) -> bool:
+        base = base_of(p)
+        if abs(base - key * tol) <= tol:
+            return True
+        side, width = cross_of(p)
+        centre = side + width / 2
+        slot = round(base / tol)
+        return any(abs(base - top) <= tol and left <= centre <= right
+                   for k in (slot - 1, slot, slot + 1)
+                   for top, left, right in tops.get(k, ()))
+
+    return all(grounded(p) for p in rects)
+
+
+def _bars_from_zero(ax: Axes, con: Any, vertical: bool) -> bool:
+    """Whether every bar in this container is measured from zero.
+
+    `bars_rest_on_a_shared_edge` reads the whole panel, so floating bars beside
+    an ordinary series answer for both. A container whose own bars all start at
+    zero is cut by a truncated axis whatever else is drawn. A container of
+    zero-length bars, as drawn for a legend entry, encodes nothing.
+    """
+    own = {id(p) for p in con}
+    rects = [p for p in _bar_rects(ax) if id(p) in own]
+    base_of, span_of, _, lim = _bar_axis(ax, vertical)
+    tol = abs(lim[1] - lim[0]) * FORM_BAR_BASELINE_TOL
+    return (any(span_of(p) for p in rects)
+            and all(abs(base_of(p)) <= tol for p in rects))
 
 
 def _baselined_bars(ax: Axes) -> str | None:
@@ -4741,40 +4776,44 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
         if hasattr(ax, "get_zlim"):
             bad.append(f"ax{i} 3D: perspective makes the encoding unreadable and "
                        "occludes data - facet or use color for the third variable")
-        orientation = next(
-            (getattr(con, "orientation", "vertical")
-             for con in getattr(ax, "containers", [])
-             if isinstance(con, BarContainer)), None)
+        bars: dict[str, list[Any]] = {}
+        for con in getattr(ax, "containers", []):
+            if isinstance(con, BarContainer):
+                bars.setdefault(getattr(con, "orientation", None) or "vertical",
+                                []).append(con)
         # Bars drawn by hand leave no container behind, so the patches are read
         # directly when there is none. Same verdict either way, which is the
         # point: the two spellings draw the identical figure.
-        if orientation is None:
-            orientation = _baselined_bars(ax)
+        if not bars:
+            drawn = _baselined_bars(ax)
+            directions = [drawn] if drawn else []
         # A container says these are bars; it does not say they stand on a
         # baseline. `ax.barh(left=...)` draws a Gantt chart and
         # `ax.bar(bottom=...)` draws a waterfall, and each bar there carries
         # its own offset, so there is no shared edge for a truncated axis to
         # cut. `_baselined_bars` excludes both on the hand-drawn route.
-        elif not bars_rest_on_a_shared_edge(ax, orientation == "vertical"):
-            orientation = None
-        if orientation is None:
-            continue
+        else:
+            directions = [
+                d for d, cons in bars.items()
+                if bars_rest_on_a_shared_edge(ax, d == "vertical")
+                or any(_bars_from_zero(ax, c, d == "vertical") for c in cons)]
 
-        vertical = orientation == "vertical"
-        lim = ax.get_ylim() if vertical else ax.get_xlim()
-        scale = ax.get_yscale() if vertical else ax.get_xscale()
-        # A log axis cannot include zero, so a log bar chart is truncated by
-        # construction and this gate has nothing to say about it.
-        # Negative bars hang from zero too, so an axis that stops short of
-        # zero from below cuts them the same way.
-        if scale == "linear" and (min(lim) > 0 or max(lim) < 0):
-            axis = "y" if vertical else "x"
-            edge = min(lim) if min(lim) > 0 else max(lim)
-            bad.append(
-                f"ax{i} bars on a truncated {axis} axis (stops at "
-                f"{edge:.4g}, short of zero): bar length encodes the value, so a "
-                "cut baseline misstates every ratio  [FIX] the fix is the "
-                "form, not the axis - use a dot plot")
+        for direction in directions:
+            vertical = direction == "vertical"
+            lim = ax.get_ylim() if vertical else ax.get_xlim()
+            scale = ax.get_yscale() if vertical else ax.get_xscale()
+            # A log axis cannot include zero, so a log bar chart is truncated by
+            # construction and this gate has nothing to say about it.
+            # Negative bars hang from zero too, so an axis that stops short of
+            # zero from below cuts them the same way.
+            if scale == "linear" and (min(lim) > 0 or max(lim) < 0):
+                axis = "y" if vertical else "x"
+                edge = min(lim) if min(lim) > 0 else max(lim)
+                bad.append(
+                    f"ax{i} bars on a truncated {axis} axis (stops at "
+                    f"{edge:.4g}, short of zero): bar length encodes the value, "
+                    "so a cut baseline misstates every ratio  [FIX] the fix is "
+                    "the form, not the axis - use a dot plot")
     if not bad:
         return True, "no pie, no 3D, no truncated bar baseline"
     return False, "; ".join(bad)

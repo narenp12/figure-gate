@@ -141,10 +141,13 @@ REMEDIES = (
     Remedy(
         "Colormap kind",
         "use a ramp whose lightness runs one way: viridis for sequential, "
-        "RdBu for diverging, twilight for cyclic",
+        "RdBu for diverging, twilight for cyclic. Put the names the row gives in "
+        "`flagged`, so the panels it did not name keep their maps",
+        'flagged = {"jet"}\n'
         "for ax in fig.axes:\n"
         "    for artist in list(ax.images) + list(ax.collections):\n"
-        '        if getattr(artist, "get_array", lambda: None)() is not None:\n'
+        '        if (getattr(artist, "get_array", lambda: None)() is not None\n'
+        "                and artist.get_cmap().name in flagged):\n"
         '            artist.set_cmap("viridis")',
     ),
     Remedy(

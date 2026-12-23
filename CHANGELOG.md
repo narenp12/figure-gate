@@ -383,6 +383,11 @@ behind a threshold this project enforces.
 #### Fixed
 
 - `VENUE_WIDTH_PT["article-a4"]`: 418.25 is now 345.0.
+- `bars_rest_on_a_shared_edge`: a stacked bar is matched to the bar below it by
+  position, not by equal x and width.
+- `check_form`: every `BarContainer` on an axes is read, in both directions.
+- `suggest_fixes.py`, Colormap kind: the snippet changes only the maps in
+  `flagged`.
 - `check_fonts`, `check_banking` and `check_type_size`: `[FIX]` and `[WHY]` text.
 - `figure.mplstyle`: the Type 3 comment.
 - `choosing-a-form.md`: the status of the Cleveland and McGill ordering, dot
@@ -415,6 +420,13 @@ as on letter paper. The row's 418.25 is the width with the `geometry` package
 loaded. Type reported at 6.5pt printed at 5.4pt. A figure measured against the
 row may now fail `Type size` or `Line weight`. A document that loads `geometry`
 sets `CONTENT_WIDTH_PT` instead.
+
+Three findings of the 2026-12-23 audit. All 400 truncated stacks tried whose
+layers computed x as `i * 0.1 * 3` and `i * 0.3` passed `Form`, because the two
+differ in the last bit. Floating bars on an axes cleared a cut series drawn
+beside them. A waterfall whose total bar is its own container now fails on a cut
+axis: that bar starts at zero. The colormap snippet set every panel to `viridis`,
+`RdBu` and `twilight` included.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it

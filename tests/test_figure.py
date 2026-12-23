@@ -1782,6 +1782,94 @@ def test_a_stacked_bar_chart_on_a_cut_axis_still_fails():
     assert ok is True, detail
 
 
+@pytest.mark.parametrize("by_hand", [False, True])
+@pytest.mark.parametrize("nudge, width", [(1e-16, 0.1), (0.0, 0.06), (0.0, 0.14)],
+                         ids=["float noise", "narrower top", "wider top"])
+def test_a_stack_with_uneven_columns_is_still_a_stack(by_hand, nudge, width):
+    """Columns were matched by exact x and width. 0.1 * 3 is not 0.3, and every
+    one of 400 truncated stacks whose layers computed x those two ways passed."""
+    from matplotlib.patches import Rectangle
+    low, high = [4.0, 5.0, 3.0, 6.0], [2.0, 1.0, 3.0, 2.5]
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    for i in range(4):
+        x = i * 0.1 * 3 if nudge else i * 0.3
+        for at, w, h, b in ((x, 0.1, low[i], 0), (i * 0.3, width, high[i], low[i])):
+            if by_hand:
+                ax.add_patch(Rectangle((at - w / 2, b), w, h, color=OKABE[0]))
+            else:
+                ax.bar(at, h, w, bottom=b, color=OKABE[0])
+    ax.set_xlim(-0.2, 1.1)
+    verdicts = []
+    try:
+        for bottom in (0.5, 0):
+            ax.set_ylim(bottom, 10)
+            assert cf.bars_rest_on_a_shared_edge(ax, vertical=True)
+            verdicts.append(cf.check_form(fig)[0])
+    finally:
+        plt.close(fig)
+    assert verdicts == [False, True]
+
+
+def test_touching_waterfall_segments_are_not_a_stack():
+    """At width 1 each segment shares an edge with the next, and an edge is not
+    a column."""
+    fig, ax = plt.subplots(figsize=(6, 3.4), constrained_layout=True)
+    ax.bar([0, 1, 2, 3], [4, 2, 5, 1], width=1.0, bottom=[100, 104, 106, 111],
+           color=OKABE[0])
+    ax.set_ylim(98, 114)
+    try:
+        ok, detail = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert ok is True, detail
+
+
+@pytest.mark.parametrize("floating_first", [True, False])
+def test_floating_bars_do_not_excuse_a_cut_series_beside_them(floating_first):
+    """The panel was judged as one set of bars, so one floating bar cleared
+    every ordinary one."""
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    draw = [lambda: ax.bar([0, 1, 2], [2, 3, 4], bottom=[11, 14, 18]),
+            lambda: ax.bar([4, 5, 6], [20, 22, 25])]
+    for one in draw if floating_first else draw[::-1]:
+        one()
+    try:
+        ax.set_ylim(10, 30)
+        cut, detail = cf.check_form(fig)
+        ax.set_ylim(0, 30)
+        whole, _ = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert cut is False and "truncated y axis" in detail, detail
+    assert whole is True
+
+
+def test_both_bar_directions_on_one_axes_are_read():
+    """The first container's direction stood for the panel."""
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    ax.barh([12, 15], [3, 2], left=[2, 4], color=OKABE[0])
+    ax.bar([6, 7, 8], [20, 22, 25], color=OKABE[1])
+    ax.set_xlim(1, 10)
+    ax.set_ylim(10, 30)
+    try:
+        ok, detail = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert ok is False and "truncated y axis" in detail, detail
+    assert "truncated x axis" not in detail, detail
+
+
+def test_a_zero_length_legend_bar_does_not_make_a_waterfall_a_bar_chart():
+    fig = _waterfall()
+    fig.axes[0].bar([0], [0], color=OKABE[1], label="decrease")
+    fig.axes[0].set_ylim(98, 112)
+    try:
+        ok, detail = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert ok is True, detail
+
+
 def test_the_detection_guards_are_not_reused_for_the_baseline_question():
     """`_baselined_bars` returns None for a single bar and for a row of equal
     bars, and both answers are right for deciding whether a heap of rectangles

@@ -128,6 +128,22 @@ def test_a_suggestion_with_code_actually_fixes_its_gate(remedy):
         plt.close(fig)
 
 
+def test_the_colormap_snippet_leaves_the_maps_the_row_did_not_name():
+    fig, axes = plt.subplots(1, 3)
+    data = np.random.default_rng(0).random((8, 8))
+    for ax, name in zip(axes, ("jet", "RdBu", "twilight")):
+        ax.imshow(data, cmap=name)
+    remedy = next(r for r in WITH_CODE if r.gate == "Colormap kind")
+    try:
+        exec(remedy.code, {"fig": fig, "plt": plt})
+        names = [ax.images[0].get_cmap().name for ax in axes]
+        ok, detail = cf.check_colormap(fig)
+    finally:
+        plt.close(fig)
+    assert names == ["viridis", "RdBu", "twilight"]
+    assert ok is True, detail
+
+
 def test_every_remedy_names_a_gate_that_exists():
     """A remedy for a renamed or deleted gate is unreachable, and `suggest`
     would drop it silently rather than raise."""
