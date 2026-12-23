@@ -218,8 +218,8 @@ CITATION = ROOT / "CITATION.cff"
 
 def citation():
     # Per test, not at import: the `test` matrix installs no PyYAML except on
-    # the cmasher leg, and a failed module import drops these tests from the
-    # count `docs/design.md` states.
+    # the cmasher leg, and a skip at import drops these tests from collection
+    # on the legs without it.
     yaml = pytest.importorskip("yaml")
     return yaml.safe_load(CITATION.read_text(encoding="utf-8"))
 

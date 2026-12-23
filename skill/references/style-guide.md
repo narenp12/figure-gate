@@ -116,14 +116,14 @@ property of the form. An `imshow` heatmap measures 1.00 and would warn on every
 figure that has one. Colorbars are exempt, being a solid ramp by construction
 and nobody's design decision.
 
-**This is not the data-ink ratio.** Tufte's quantity is the share of ink that
-carries data. This one counts every non-background pixel in the rectangle,
-including frame, ticks, gridlines, and labels. The two move opposite ways under
-one edit: deleting gridlines raises the data-ink ratio and lowers this number. A
-high reading means saturation rather than decoration, so stripping furniture is
-not the fix. This guide states no data-ink rule of its own, partly because the
-empirical case for minimalism is weaker than its standing suggests (Bateman et
-al., in the references).
+**This is not the data-ink ratio.** Tufte's quantity is data-ink over total ink
+(as quoted by Shukla & Parsons, in the references). This one counts every
+non-background pixel in the rectangle, including frame, ticks, gridlines, and
+labels. The two move opposite ways under one edit: deleting gridlines raises the
+data-ink ratio and lowers this number. A high reading means saturation rather
+than decoration, so stripping furniture is not the fix. This guide states no
+data-ink rule of its own, partly because the empirical case for minimalism is
+weaker than its standing suggests (Bateman et al., in the references).
 
 The two ends fail differently.
 
@@ -211,9 +211,11 @@ white it clears 3:1 at 3.06. `tests/test_docs_match_code.py` now reads this
 table and checks every number against `contrast()`, so it cannot drift again.
 On a page that is not white, pass `--surface`.
 
-Two slots are held out. Yellow at 1.32:1 vanishes as a hairline, so it is
-for fills only. Black is a preference rather than a measurement, because it
-keeps "ink" unambiguous; take it as a series color if you want.
+Two slots are held out. Yellow at 1.32:1 vanishes as a hairline, so it is for
+fills only. Okabe and Ito say the same of thin lines, and also prefer blue to
+sky blue there, which the slot order below does not follow. Black is a
+preference rather than a measurement, because it keeps "ink" unambiguous; take
+it as a series color if you want.
 
 The remaining six, in canonical order: `#E69F00 #56B4E9 #009E73 #0072B2 #D55E00 #CC79A7`
 
@@ -247,6 +249,13 @@ gates use and not the OKLab lightness quoted below, because luminance is the
 channel a desaturation keeps. In OKLab lightness the same two pairs are 0.018
 and 0.221: the ordering is the same and the numbers are not, and a reader who
 recomputes one convention against the other concludes the guide has drifted.
+
+No gate holds a categorical cycle to a lightness floor. matplotlib's
+seaborn colorblind and Tableau colorblind style sheets, both published as
+colourblind-safe, each carry a pair under 0.51 apart in CAM02-UCS lightness J′
+(in the first, `#009E73` vs `#D55E00`), so any floor above that rejects palettes
+the colour gate is checked against. Surviving grayscale is the second channel's
+job.
 
 ### Sequential: viridis, as shipped
 
@@ -384,7 +393,9 @@ The thresholds are empirical, measured across matplotlib's registry against
 disagreements, and the one known false positive are recorded in the design note
 that ships with the repository, at
 [`specs/2026-07-28-colormap-kind-gate-design.md`](https://github.com/narenp12/figure-gate/blob/main/specs/2026-07-28-colormap-kind-gate-design.md).
-The theory is Kovesi; see the references at the end.
+The premise is Kovesi's: lightness that moves one way induces a clear order.
+Back-travel tests that direction. It does not test his main requirement, that
+lightness change in equal steps.
 
 Passing the kind gate is not a quality verdict. `turbo` passes as diverging
 because its lightness profile is diverging-shaped. Its problem is hue banding,
@@ -438,8 +449,8 @@ The gates are lightness band, chroma floor, CVD separation ≥ 10.5,
 normal-vision ≥ 21, and contrast ≥ 3:1. Separations are CAM02-UCS ΔE. CVD gating
 covers protanopia and deuteranopia, the red-green forms, which reach about 8% of
 European men and 4-6.5% of Chinese and Japanese men (Birch, in the references).
-Tritan is reported but not gated, because the Viénot simulation is validated for
-the red-green forms only. Surface defaults to white, and `--surface` sets a
+Tritan is reported but not gated, because a gate at the same floor would fail
+Okabe-Ito's own orange against reddish purple, at 10.1. Surface defaults to white, and `--surface` sets a
 tinted page.
 
 **Dichromacy is not the worst case, so the separation row is swept over
@@ -478,9 +489,9 @@ Before 0.8.0 that model could only sit beside the floors and be compared against
 them, because the floors were OKLab distances and OKLab has no calibrated
 metric. Its authors fitted it for hue uniformity and never against
 discrimination data, so a distance of 8 in it was a number with no referent.
-Since 0.8.0 the floors are CAM02-UCS, which Luo, Cui and Li (2006) fitted so
-that Euclidean distance predicts perceived difference, and the model is what
-they are derived from:
+Since 0.8.0 the floors are CAM02-UCS, which Luo, Cui and Li (2006) fitted to
+small and large colour differences so that Euclidean distance predicts perceived
+difference, and the model is what they are derived from:
 
 > One CAM02-UCS unit is a median **1.99 CIELAB ΔE\*ab** over the gamut this
 > validator accepts as series slots, so Stone et al.'s 10.4 is **5.23
@@ -621,7 +632,7 @@ the right move is to change the placement or the figure, not to shrink the type
 further.
 
 Set `CONTENT_WIDTH_PT` once in `check_figure.py`, or pass `venue=` for one of
-the eighteen the table already knows (`python check_figure.py --venues`). A
+the twenty-one the table already knows (`python check_figure.py --venues`). A
 project with more than one author writes either one in a `figure-gate.toml` and
 calls `load_config` instead, so the build and every author read the same number.
 The script derives the scale per figure and fails any string that lands under
@@ -815,13 +826,15 @@ Ink tokens live in `figure.mplstyle`, not here.
 
 ## References
 
-The colour rules above are not house preference. Each of the four colormap
-kinds, and the reason `misc` fails, comes from this literature.
+The four colormap kinds, and the case against a map whose lightness reverses
+repeatedly, come from this literature. The thresholds are this project's.
 
 - Kovesi, P. (2015). Good Colour Maps: How to Design Them. arXiv:1509.03700.
+  doi:10.48550/arXiv.1509.03700.
   Uniform incremental change in perceptual lightness as the governing
   requirement, with separate stated criteria for linear, diverging, rainbow and
-  cyclic maps. The back-travel measure is this criterion made mechanical.
+  cyclic maps. A diverging map is for data with a well defined reference
+  value, shown in a neutral colour.
 - Crameri, F., Shephard, G. E. & Heron, P. J. (2020). The misuse of colour in
   science communication. *Nature Communications* 11, 5444.
   doi:10.1038/s41467-020-19160-7. Why rainbow-like and red-green maps are still
@@ -838,15 +851,24 @@ kinds, and the reason `misc` fails, comes from this literature.
   checking the legibility of displays by dichromats. *Color Research &
   Application* 24(4), 243-252.
   https://doi.org/10.1002/(SICI)1520-6378(199908)24:4%3C243::AID-COL5%3E3.0.CO;2-3.
-  The dichromacy simulation `simulate` applies.
+  The simulation `simulate` applies for protanopia and deuteranopia, without the
+  paper's gamut compression. The paper reports no test with dichromat observers.
 - Luo, M. R., Cui, G. & Li, C. (2006). Uniform colour spaces based on CIECAM02
   colour appearance model. *Color Research & Application* 31(4), 320-330.
   doi:10.1002/col.20227. CAM02-UCS, the space the separation floors are
-  measured in.
+  measured in. Only the abstract was read; the constants come from the next
+  entry.
+- Luo, M. R. & Li, C. (2013). CIECAM02 and Its Recent Developments. In *Advanced
+  Color Image Processing and Analysis*, 19-58. Springer.
+  doi:10.1007/978-1-4419-6190-7_2. Table 2.2 gives CAM02-UCS's constants. The
+  large differences it was fitted to average 10 CIELAB ΔE, and `NORMAL_FLOOR`
+  corresponds to 41.6.
 - Moreland, K. (2009). Diverging Color Maps for Scientific Visualization. In
   *Advances in Visual Computing* (ISVC 2009), 92-103.
-  doi:10.1007/978-3-642-10520-3_9. The midpoint rule: never a hue at the centre,
-  and why a diverging map needs a meaningful zero to diverge around.
+  doi:10.1007/978-3-642-10520-3_9. A diverging map passes through an
+  unsaturated colour. The paper recommends one for general use, without a
+  meaningful centre value; this guide follows Kovesi instead. Read in the
+  author's expanded version.
 - Stone, M., Szafir, D. A. & Setlur, V. (2014). An Engineering Model for Color
   Difference as a Function of Size. In *Color and Imaging Conference* 22(1),
   253-258. doi:10.2352/CIC.2014.22.1.art00045. The size model. They fit the noticeable difference for 50% of
@@ -882,8 +904,10 @@ Five more, for claims the sections above make outside colour.
   11(5):8. doi:10.1167/11.5.8. The 0.2 degree start of the fluent range, and
   Times New Roman's 0.45 x-height fraction.
 
-- Tufte, E. R. (1983). *The Visual Display of Quantitative Information.*
-  Graphics Press. The data-ink ratio that `check_ink` is not.
+- Shukla, P. & Parsons, P. (2020). Data Visualization Practitioners'
+  Perspectives on Chartjunk. arXiv:2009.02634. Quotes the definition of the
+  data-ink ratio in Tufte's *The Visual Display of Quantitative Information*
+  (1983), which `check_ink` does not measure.
 
 - Potluri, V., Singanamalla, S., Tieanklin, N. & Mankoff, J. (2023). Notably
   Inaccessible: Data Driven Understanding of Data Science Notebook

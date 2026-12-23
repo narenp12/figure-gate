@@ -39,6 +39,7 @@ from collections.abc import Collection, Sequence
 # comparing, which turns a break into a silent one. That is the opposite of what
 # the list is for, so completeness here is load-bearing rather than tidy.
 __all__ = [
+    "VERDICT_PASS", "VERDICT_FAIL", "VERDICT_ADVISORIES",
     "hex_to_linear", "linear_to_oklab", "linear_to_cam02ucs",
     "relative_luminance", "contrast", "CVD", "BRETTEL_TRITAN", "simulate",
     "MACHADO",
@@ -51,6 +52,13 @@ __all__ = [
     "ORDINAL_LIGHT_END_CONTRAST_MIN", "ORDINAL_STEP_RATIO_MAX",
     "pair_separation", "check", "AUDIT_SCHEMA", "check_json", "main",
 ]
+
+# The last line both CLIs print, a copy of `check_figure`'s: this file imports
+# nothing outside the standard library. `tests/test_verdict_line.py` holds the
+# two copies equal.
+VERDICT_PASS = "ALL CHECKS PASS"
+VERDICT_FAIL = "FIX THE MARKED CHECKS"
+VERDICT_ADVISORIES = " (with advisories - act on the WARN rows)"
 
 # --- color conversion -------------------------------------------------------
 
@@ -111,9 +119,9 @@ def linear_to_oklab(rgb: Sequence[float]) -> tuple[float, float, float]:
 # uniformity and never calibrated its metric against discrimination data, so a
 # distance of 8 in it is a number with no referent - you cannot look up what a
 # reader does at 8, and you cannot cite anyone who measured it. CAM02-UCS was
-# fitted by Luo, Cui & Li (2006) to the combined CIE discrimination datasets
-# precisely so that its Euclidean distance predicts perceived difference, which
-# is the only property a threshold can rest on.
+# fitted by Luo, Cui & Li (2006) to small and large colour-difference data so
+# that its Euclidean distance predicts perceived difference, which is the
+# property a threshold needs.
 #
 # The error this replaces was not a rounding error. Until 0.8.0 the separation
 # gates measured OKLab distance BETWEEN COLOUR-BLIND SIMULATIONS, which compounds
@@ -257,8 +265,8 @@ def _cam02ucs_from_post_adapted(
     chroma = t ** 0.9 * math.sqrt(j / 100.0) * (1.64 - 0.29 ** _N) ** 0.73
     colourfulness = chroma * _F_L ** 0.25
 
-    # The UCS compression, Luo, Cui & Li (2006) table 3: J' has c1 = 0.007 and
-    # M' has c2 = 0.0228.
+    # The UCS compression, from Luo & Li (2013), equation 2.6 and table 2.2:
+    # K_L = 1, c1 = 0.007 for J' and c2 = 0.0228 for M'.
     j_p = 1.7 * j / (1 + 0.007 * j)
     m_p = math.log(1 + 0.0228 * colourfulness) / 0.0228
     return j_p, m_p * math.cos(h), m_p * math.sin(h)
@@ -300,7 +308,17 @@ def contrast(hex_a: str, hex_b: str) -> float:
 
 
 # --- colorblind simulation (Vienot, Brettel & Mollon 1999, on linear RGB) ----
-
+#
+# Each matrix is the product of the paper's equations 4, 5 and 6.
+# `tests/test_cvd_oracle.py` rebuilds both from the published matrices and
+# checks them against the paper's Table II.
+#
+# The paper's step 2 is left out. It compresses the palette before projecting,
+# "to produce reduced colours that are included in the colour gamut of the
+# monitor"; `simulate` clips instead. The compression lowers most distances, so
+# this gate is the more lenient: of 124750 pairs of hues this file would accept
+# as series slots, 99626 clear CVD_TARGET and 958 of those would miss it with
+# step 2 in place.
 CVD = {
     "protan": ((0.11238, 0.88762, 0.0),
                (0.11238, 0.88762, 0.0),
@@ -838,14 +856,16 @@ def _cvd_detail(a: str, b: str, d: float, kind: str, at: str,
     return (f"worst {a} vs {b} dE {d:.1f} ({kind} at severity {at}) - "
             f"tritan {tritan:.1f}"
             + ("" if d >= CVD_TARGET or not fix
-               else "  [FIX] needs direct labels/gaps/texture, or re-step"))
+               else "  [FIX] label the series directly, or separate them "
+                    "by gap or texture, or move one of the pair"))
 
 
 def _normal_detail(a: str, b: str, d: float) -> str:
     """The normal-vision row's detail."""
     return (f"worst {a} vs {b} dE {d:.1f}"
             + ("" if d >= NORMAL_FLOOR else
-               "  [FIX] move one of the pair, or re-step the ramp"
+               "  [FIX] move one of the pair further away in lightness "
+               "or hue"
                f"  [WHY] below {NORMAL_FLOOR}, hard to tell apart in "
                "full color"))
 
@@ -890,15 +910,24 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         ls = [v[0] for v in lab]
         mono = all(x > y for x, y in zip(ls, ls[1:])) or all(x < y for x, y in zip(ls, ls[1:]))
         rows.append(("Lightness monotone", mono, "steps read light->dark" if mono
-                     else "steps are not monotone in lightness"))
+                     else "steps are not monotone in lightness  [FIX] order the "
+                     "steps by lightness, or pick a ramp whose lightness runs "
+                     "one way"))
         gaps = [abs(x - y) for x, y in zip(ls, ls[1:])]
         gap_ok = all(g >= ORDINAL_DL_MIN for g in gaps)
         rows.append(("Adjacent dL", gap_ok,
-                     f"min gap {min(gaps):.3f}" if gaps else "single step"))
+                     (f"min gap {min(gaps):.3f} (floor {ORDINAL_DL_MIN})"
+                      + ("" if gap_ok else "  [FIX] spread the steps further "
+                         "apart in lightness, or use fewer steps"))
+                     if gaps else "single step"))
         light_end = max(colors, key=lambda c: linear_to_oklab(hex_to_linear(c))[0])
         cr = contrast(light_end, surface)
-        rows.append(("Light-end contrast", cr >= ORDINAL_LIGHT_END_CONTRAST_MIN,
-                     f"{light_end} at {cr:.2f}:1 vs surface"))
+        end_ok = cr >= ORDINAL_LIGHT_END_CONTRAST_MIN
+        rows.append(("Light-end contrast", end_ok,
+                     f"{light_end} at {cr:.2f}:1 vs surface"
+                     + ("" if end_ok else "  [FIX] darken the lightest step to "
+                        f"{ORDINAL_LIGHT_END_CONTRAST_MIN}:1 against the "
+                        "surface")))
         # Step uniformity replaced an earlier "Single hue" gate (hue spread <= 20
         # degrees). That gate was a proxy for the property actually wanted, and it
         # rejected perceptually uniform multi-hue ramps such as viridis while
@@ -907,8 +936,12 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         # above plus this one measure directly. The rainbow failure mode the old
         # gate was aimed at (jet) is caught by "Lightness monotone".
         ratio = max(gaps) / min(gaps) if gaps and min(gaps) > 0 else float("inf")
-        rows.append(("Step uniformity", ratio <= ORDINAL_STEP_RATIO_MAX,
-                     f"largest/smallest dL {ratio:.2f}" if gaps else "single step"))
+        even = ratio <= ORDINAL_STEP_RATIO_MAX
+        rows.append(("Step uniformity", even,
+                     (f"largest/smallest dL {ratio:.2f}"
+                      + ("" if even else "  [FIX] space the steps evenly in "
+                         "lightness"))
+                     if gaps else "single step"))
         return all(r[1] for r in rows), rows
 
     # Hex is case-insensitive and its `#` optional, as `hex_to_linear` reads
@@ -923,7 +956,10 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     rows.append(("Lightness band", not band,
                  f"all {len(colors)} inside L {L_MIN}-{L_MAX}" if not band
                  else f"outside: {band}"
-                 + (f" ({n_exempt_band} ink tokens exempted)" if n_exempt_band else "")))
+                 + (f" ({n_exempt_band} ink tokens exempted)" if n_exempt_band else "")
+                 + ("" if not band else f"  [FIX] lighten or darken each into "
+                    f"L {L_MIN}-{L_MAX}, or pass it as ink= if it is text or "
+                    "rules")))
 
     chroma = [c for c, v in zip(colors, lab)
               if key(c) not in ink_set and math.hypot(v[1], v[2]) < CHROMA_MIN]
@@ -932,15 +968,18 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     rows.append(("Chroma floor", not chroma,
                  f"all {len(colors)} >= {CHROMA_MIN}" if not chroma
                  else f"too gray: {chroma}"
-                 + (f" ({n_exempt_chroma} ink tokens exempted)" if n_exempt_chroma else "")))
+                 + (f" ({n_exempt_chroma} ink tokens exempted)" if n_exempt_chroma else "")
+                 + ("" if not chroma else f"  [FIX] raise each to chroma "
+                    f"{CHROMA_MIN}, or pass it as ink= if it is meant to be "
+                    "neutral")))
 
     pairs = (list(itertools.combinations(range(len(colors)), 2)) if all_pairs
              else [(i, i + 1) for i in range(len(colors) - 1)])
     label = "all-pairs" if all_pairs else "adjacent"
 
     # Gate on protanopia and deuteranopia (~8% of males between them). Tritan is
-    # reported but not gated: it is ~0.01% prevalence, and no floor for it has
-    # been measured against the corpus.
+    # reported but not gated: a gate at CVD_TARGET fails Okabe-Ito's own orange
+    # against reddish purple, and no other floor has been measured.
     #
     # Swept over severity, not read at the endpoint: dichromacy is not the worst
     # case. Dichromacy is read under both models, Vienot's and Machado's own
@@ -973,7 +1012,8 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     low = [(c, round(contrast(c, surface), 2)) for c in colors if contrast(c, surface) < CONTRAST_MIN]
     rows.append(("Contrast vs surface", "warn" if low else True,
                  f"all >= {CONTRAST_MIN}:1" if not low
-                 else f"under {CONTRAST_MIN}:1, each needs a visible direct label: {low}"))
+                 else f"under {CONTRAST_MIN}:1: {low}  [FIX] give each a "
+                 "visible direct label"))
 
     ok = all(r[1] is True for r in rows if r[1] != "warn")
     return ok, rows
@@ -1085,13 +1125,14 @@ def main() -> None:
     kind = "ordinal ramp" if a.ordinal else "categorical"
     print(f"\nPalette ({kind}, surface {a.surface}): {len(colors)} slots")
     warned = False
+    width = max(len(name) for name, _, _ in rows)
     for name, status, detail in rows:
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
         warned = warned or status == "warn"
-        print(f"  [{tag}] {name:<28} {detail}")
-    verdict = "ALL CHECKS PASS" if ok else "FAILED - fix the marked checks"
+        print(f"  [{tag}] {name:<{width}} {detail}")
+    verdict = VERDICT_PASS if ok else VERDICT_FAIL
     if ok and warned:
-        verdict += " (with advisories - act on the WARN rows)"
+        verdict += VERDICT_ADVISORIES
     print(f"\n  -> {verdict}\n")
     raise SystemExit(0 if ok else 1)
 

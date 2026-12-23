@@ -161,7 +161,10 @@ def gate_functions():
     """The gate functions in the order `audit` runs them, from the registry."""
     import check_figure as cf
 
-    return [gate.func.__name__ for gate in cf.GATES]
+    # `strict_accessibility` adds its rows after the rest. A private function
+    # there stands in for a row already listed.
+    return [gate.func.__name__ for gate in cf.GATES + cf.ACCESSIBILITY_GATES
+            if not gate.func.__name__.startswith("_")]
 
 
 def documented_gates():

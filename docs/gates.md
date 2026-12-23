@@ -12,6 +12,16 @@ measures against, and what makes it fail.
 returns the same shape for a palette. Each row is a
 `(name, status, detail)` triple, and `status` is `True`, `False`, or `"warn"`.
 
+A *checker* is one of the two scripts, `check_figure.py` and `check_palette.py`.
+A *gate* is one measurement inside a checker, and a *row* is the triple it
+returns. An *advisory* gate returns `"warn"` at most, which never fails a
+build; `ADVISORY_GATES` names the figure ones.
+
+The tables below use each row's name, which is also its JSON `name` key.
+`report` prints four of them under the label in `GATE_LABELS`: Contrast stack as
+Opacity levels, Banking as Aspect (banking), Form as Chart form, and Identity
+channel as Hue-only identity.
+
 For what to type when a row fails, see [the how-to guides](how-to.md). For why a
 threshold sits where it does, see
 [the figure style guide](style-guide.md).
@@ -48,7 +58,7 @@ string counts the top-level panels first and the child axes after them.
 | Form | none | pie, 3D, or bars on a truncated baseline, whether drawn by the bar helper or built by hand from plain rectangles. Bars that each carry their own offset have no shared baseline and are not judged here |
 | Identity channel | none | two or more series, no legend and no text in the axes *(advisory)* |
 | Label attribution | `LABEL_MARGIN = 2.0` | a label's nearest rival series, line or scatter or filled region, is closer than 2x its distance to the one it names |
-| Style sheet | 40 keys | the rcParams in effect differ from `figure.mplstyle`, or no sheet was found to compare against *(advisory)* |
+| Style sheet | 40 keys; `STYLE_FOREIGN_DRIFT_FRAC = 0.5`, `STYLE_FOREIGN_KEYS_MIN = 2` | the rcParams in effect differ from `figure.mplstyle`, or no sheet was found to compare against. Passes as `nothing to check:` when at least half the keys differ and at least 2 of those sit off matplotlib's defaults: a different sheet is in effect *(advisory)* |
 | Contour dash | none | a signed contour set dashes its negative levels *(advisory)* |
 | Colormap kind | `CMAP_BACKTRAVEL_MAX = 0.02` | a colormap classifies `misc`: its lightness reverses, or its span is flat, or its halves are monotone and its ends match neither cyclic nor diverging. Also when a qualitative map's levels fail all-pairs separation, and when a panel's series colours are `RAMP_MIN_STEPS = 3` or more evenly spaced samples of such a map, sampled in code rather than handed to an artist |
 | Fonts | Type 42 | PDF or PS export would embed Type 3, or no named typeface resolves *(advisory)* |
@@ -106,6 +116,12 @@ classify with.
 That prefix is `DID_NOT_RUN`. A row carrying it gets no remedy from `suggest`,
 because a remedy answers the question a gate asks when it runs.
 
+Six passing details open with `nothing to check:` when the figure holds nothing
+the row reads: Mark ratio, Series color, Identity channel, Label attribution,
+Banking and Colormap kind. Style sheet does too when a different sheet is in
+effect. The status stays `True`; the prefix, `NOTHING_TO_CHECK`,
+says the PASS is not evidence about the figure.
+
 ## Palette gates
 
 `check_palette.py` takes hex strings on the command line or through `check()`,
@@ -132,6 +148,8 @@ other hue.
 
 Protanopia and deuteranopia are gated. Tritan separation is measured and printed
 in the detail string, but not gated.
+
+Every palette row that does not pass names a fix.
 
 ### Ordinal rows
 
@@ -175,6 +193,37 @@ the two strings and no fix.
 | Colormap kind | viridis for sequential, `RdBu` for diverging, `twilight` for cyclic | yes |
 | Fonts | Set `pdf.fonttype` and `ps.fonttype` to 42 | yes |
 | Alt text | `describe(fig, "...")`, then pass `alt_metadata(fig, path)` to `savefig` | yes |
+
+## Strict accessibility
+
+`audit(fig, strict_accessibility=True)`, or `--strict-accessibility` on the
+command line, changes two rows. The default audit is unchanged.
+
+| Row | Constant | Fails when |
+| --- | --- | --- |
+| Alt text | `ALT_TEXT_MIN_CHARS = 60` | no description is attached, or it is under 60 characters |
+| Mark contrast | `MARK_CONTRAST_MIN = 3.0` | neither the face nor the edge of a mark reaches 3:1 against its panel's background, with transparency applied |
+
+A pass does not mean the figure is accessible:
+
+- Alt text is measured by length. A false description passes.
+- Gridlines, colors inside an image, and contrast between touching marks are not
+  measured. Marks over an image, and marks colored by value, warn.
+- A direct label does not excuse a pale mark. W3C exempts a chart part when its
+  values are also given as text, and a series name gives none.
+
+3:1 is WCAG 2.2's floor for graphics, not a measurement on charts. W3C takes it
+from two display standards, where it is a minimum for text and normal vision,
+and applies it to graphics by analogy with large text.
+
+Orange `#E69F00` and sky blue `#56B4E9`, the first two slots of
+`figure.mplstyle`, are under it on white. 15 of the 25 example figures fail the
+row. `MARK_CONTRAST_HUES` holds the four slots that clear it:
+
+```python
+from cycler import cycler
+plt.rcParams["axes.prop_cycle"] = cycler(color=check_figure.MARK_CONTRAST_HUES)
+```
 
 ## Thresholds
 

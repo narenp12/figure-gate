@@ -10,10 +10,9 @@ a script can decide them. Everything else here needs the data in front of you,
 which is why it is prose.
 
 The lineage is statistical graphics rather than general information design:
-Cleveland and McGill's perceptual experiments, Tukey's exploratory work, and
-Wilkinson's grammar as `ggplot2` implements it. Each rule below
-names the perceptual or inferential result it rests on, so you can argue with it
-on those terms.
+Cleveland and McGill's perceptual experiments, Tukey's box plot, and the layered
+grammar `ggplot2` derives from Wilkinson's. Each rule below names the perceptual
+or inferential result it rests on, so you can argue with it on those terms.
 
 ---
 
@@ -69,12 +68,12 @@ reader who sees it differently.
 ## Distributions: show the points while you can
 
 **At n below about 30, draw every observation** as a strip or jittered dot plot.
-A box plot is a five-number summary (Tukey, in the references). At n = 8 it
-hides the two things a reader needs: how many
-observations there are, and whether they are bimodal. Two groups with identical
-quartiles and completely different shapes draw the same box. In teaching
-material this matters more, not less, because readers take the summary as the
-data.
+A box plot draws the median, the quartiles, whiskers and outliers, and
+multimodality is invisible in it (Wickham & Stryjewski, 2011). At n = 8 it hides
+the two things a reader needs: how many observations there are, and whether they
+are bimodal. Two groups with identical quartiles and completely different shapes
+draw the same box. In teaching material this matters more, not less, because
+readers take the summary as the data.
 
 The 30 is a working threshold, not a published result: above it the summary
 starts earning its ink, and once points overlap, a violin or a box beats the
@@ -90,22 +89,37 @@ It is also ambiguous by construction: nothing on the figure says whether the
 whisker is an SD, an SE, or a CI. Draw the points, or draw a dot with an
 interval.
 
-## Baselines: length needs zero, position does not
+## Baselines: bars need zero, and no axis range is neutral
 
 **A bar encodes its value as length, so its baseline must be zero.** Cut the
 axis and every ratio on the chart is misstated. Bars at 101 and 108 drawn from a
 baseline of 100 draw one bar eight times the length of the other, for values
-7% apart. It is one of the three form errors `check_figure.py` fails.
+7% apart. It is one of the three form errors `check_figure.py` fails. The rule
+rests on that arithmetic, not on a measured difference between readers of bars
+and readers of lines.
 
 **When the baseline is not meaningful, change the form.** A Cleveland dot plot
-encodes the value as position, which carries no zero obligation, so the axis can
-start wherever the data lives. Put categories on the vertical axis and sort them
-by value rather than alphabetically. Sorting is free, and it turns "find the
-biggest" from a scan into a glance.
+encodes the value as position, so a cut axis draws no false ratio and the axis
+can start where the data lives. Put categories on the vertical axis and sort
+them by value rather than alphabetically. Sorting is free, and it turns "find
+the biggest" from a scan into a glance.
+
+**A dot plot still does not make the range neutral.** Correll, Bertini &
+Franconeri (2019, Experiment One) found that a higher axis start raised how
+severe readers rated a difference, and found no effect of bar versus line on
+that rating (39 participants analysed). A null at that size does not show the
+two forms are equivalent. The authors reject reading their result as "every
+axis needs zero": the range sets how large a difference looks, so choose it for
+the size of effect that matters in the domain.
 
 A log axis has the same constraint as a cut bar baseline: it cannot contain
 zero, so it cannot carry a bar. Use points, and say in the caption that the
 scale is multiplicative.
+
+**A linter that flags every cut axis disagrees with this on purpose.** Misviz's
+rule-based linter calls a chart truncated when one of its vertical axes starts
+above zero, whatever the mark (Tonglet et al. 2026, Appendix L). A line chart
+with a cut axis fails there and passes `check_figure.py`, which fails only bars.
 
 **A bar that carries its own offset has no baseline to cut.** A Gantt bar's
 length is a duration and its position is a start date; a waterfall segment's
@@ -135,9 +149,9 @@ Beyond about three series in three groups, a grouped bar chart asks the reader
 to compare lengths that are not adjacent and do not share a baseline position.
 That is rank 3 crossed with rank 2, done repeatedly.
 
-Trellis display (Cleveland, 1993, and `facet_wrap` to everyone who met it
-through `ggplot2`) splits the same comparison into panels on identical scales,
-which is rank 2 done once per panel.
+Faceting, also called trellising or conditioning (Wickham, 2010), splits the
+same comparison into panels on identical scales, which is rank 2 done once per
+panel.
 
 Panels share their axis furniture: one tick column, one axis label.
 `check_figure.py` gates that separately as Axis redundancy.
@@ -184,9 +198,9 @@ context. Otherwise use one panel per series, or one line per series.
 
 **Draw the data as marks and the model as a single line.** Drawing both as lines
 makes a fitted curve indistinguishable from an observed one, and the fit is the
-claim being argued. Drawing only the model is worse. Anscombe's quartet and its
-modern restatements exist because summary statistics and fitted lines survive
-data that looks nothing like what the reader is imagining.
+claim being argued. Drawing only the model is worse. Anscombe's quartet is four
+datasets with the same mean, standard deviation and correlation and very
+different plots, and Matejka and Fitzmaurice (2017) generate more of them.
 
 Name the fit in the caption: OLS, loess with its span, a GAM with its basis. A
 smoother is a claim about functional form, and an unnamed one cannot be
@@ -202,10 +216,11 @@ different objects and the drawing is identical:
 - **CI** is an interval procedure with a stated coverage. Give the level.
 
 **Overlapping confidence intervals are not a significance test.**
-Non-overlapping 95% intervals do imply a difference significant at 0.05, but the
-converse fails. Two 95% intervals can overlap substantially while the difference
-is significant, because the standard error of a difference is
-`sqrt(se_a^2 + se_b^2)`, not `se_a + se_b`.
+For independent estimates, non-overlapping 95% intervals do imply a difference
+significant at 0.05, but the converse fails (Schenker & Gentleman, 2001). Two
+95% intervals can overlap substantially while the difference is significant,
+because the standard error of a difference is `sqrt(se_a^2 + se_b^2)`, not `se_a
++ se_b`.
 
 If the comparison between two groups is the figure's job, plot the
 **difference** and its interval. That is one reading of position on a common
@@ -304,9 +319,10 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Cleveland, W. S., McGill, M. E. & McGill, R. (1988). The shape parameter of a
   two-variable graph. *JASA* 83(402), 289-300.
   doi:10.1080/01621459.1988.10478598. The median-absolute-slope criterion and
-  the experiments behind banking to 45°.
-- Cleveland, W. S. (1993). *Visualizing Data.* Dot plots, Trellis display,
-  banking.
+  the experiments behind banking to 45°, as reported by Heer & Agrawala.
+- Correll, M., Bertini, E. & Franconeri, S. (2019). Truncating the y-axis:
+  threat or menace? arXiv:1907.02035v2. doi:10.48550/arXiv.1907.02035. Axis
+  truncation and perceived effect size in bars and lines.
 - Heer, J. & Agrawala, M. (2006). Multi-scale banking to 45 degrees. *IEEE
   Transactions on Visualization and Computer Graphics* 12(5), 701-708.
   doi:10.1109/TVCG.2006.163. The "slopeless lines" the gate drops, and the
@@ -314,12 +330,20 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Talbot, J., Gerth, J. & Hanrahan, P. (2011). Arc length-based aspect ratio
   selection. *IEEE Transactions on Visualization and Computer Graphics* 17(12),
   2276-2282. doi:10.1109/TVCG.2011.167. The criterion the gate banks by.
-- Tukey, J. W. (1977). *Exploratory Data Analysis.* The box plot, and what it
-  was for.
-- Wilkinson, L. (2005). *The Grammar of Graphics.* The decomposition `ggplot2`
-  implements.
-- Anscombe, F. J. (1973). Graphs in statistical analysis. *The American
-  Statistician* 27(1), 17-21. doi:10.1080/00031305.1973.10478966.
+- Tonglet, J., Zimny, J., Tuytelaars, T. & Gurevych, I. (2026). Is this chart
+  lying to me? Automating the detection of misleading visualizations. *ACL
+  2026*. arXiv:2508.21675v3. doi:10.48550/arXiv.2508.21675. The Misviz linter
+  rules, in Appendix L of the arXiv version.
+- Wickham, H. & Stryjewski, L. (2011). 40 years of boxplots.
+  vita.had.co.nz/papers/boxplots.pdf. Tukey's definition of the box plot, and
+  what it hides.
+- Wickham, H. (2010). A layered grammar of graphics. *Journal of Computational
+  and Graphical Statistics* 19(1), 3-28. doi:10.1198/jcgs.2009.07098. How
+  `ggplot2`'s grammar differs from Wilkinson's, and faceting.
+- Matejka, J. & Fitzmaurice, G. (2017). Same stats, different graphs:
+  generating datasets with varied appearance and identical statistics through
+  simulated annealing. *CHI '17*, 1290-1294. doi:10.1145/3025453.3025912.
+  Anscombe's quartet, and a method for making more.
 - Schenker, N. & Gentleman, J. F. (2001). On judging the significance of
   differences by examining the overlap between confidence intervals. *The
   American Statistician* 55(3), 182-186. doi:10.1198/000313001317097960. The

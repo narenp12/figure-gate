@@ -15,6 +15,7 @@ a test rather than in a design review.
 
     python check_figure.py            # self-test on a deliberately bad figure
     python check_figure.py --venues   # the content widths it knows
+    python check_figure.py --script plot.py   # every figure plot.py draws
 
 Checks, in the order `audit` runs them
     1. Clipping          - no text extends past the canvas
@@ -75,7 +76,8 @@ if TYPE_CHECKING:
 # comparing, which turns a break into a silent one. That is the opposite of what
 # the list is for, so completeness here is load-bearing rather than tidy.
 __all__ = [
-    "DID_NOT_RUN", "GATE_RAISED",
+    "DID_NOT_RUN", "GATE_RAISED", "NOTHING_TO_CHECK",
+    "VERDICT_PASS", "VERDICT_FAIL", "VERDICT_ADVISORIES",
     "MEASURE_DPI", "METRIC_RC_KEYS", "DRAW_RC_ATTR", "MARK_RATIO_MAX",
     "ALPHA_RAMP_MIN_STEPS", "MARK_ORNAMENT_GAP", "ALPHA_LEVELS_MAX",
     "OPAQUE_ALPHA_MIN", "INK_DELTA_MIN", "OVERPLOT_THRESHOLD",
@@ -83,12 +85,13 @@ __all__ = [
     "MARK_RIDE_TOL_PX", "MARK_RIDE_FRAC_MIN", "SERIES_ENCLOSED_FRAC",
     "TEXT_CLUTTER_MAX", "TEXT_BLEND_TOL", "TEXT_EDGE_WINDOW", "TEXT_EDGE_TOL",
     "TEXT_BACKDROP_MIN_SHARE", "TEXT_FOOTPRINT_MIN_PX", "TEXT_CONTRAST_MIN",
-    "TEXT_CONTRAST_MIN_LARGE", "LARGE_TEXT_PT", "LARGE_TEXT_BOLD_PT",
+    "TEXT_CONTRAST_MIN_LARGE", "MARK_CONTRAST_MIN", "MARK_CONTRAST_HUES",
+    "LARGE_TEXT_PT", "LARGE_TEXT_BOLD_PT",
     "BOLD_WEIGHT_MIN", "TYPE_FLOOR_PT", "XHEIGHT_FLOOR_PT", "TYPE_CEILING_PT", "MATH_SCRIPT_FLOOR_PT",
     "PLACED_FRAC_WARN", "LINE_FLOOR_PT", "FURNITURE_FLOOR_PT",
     "BANKING_SLOPE_MAX", "BANKING_MIN_POINTS",
     "SHARE_SPAN_RATIO_MAX",
-    "STYLE_SHEET", "CONTENT_WIDTH_PT", "VENUE_WIDTH_PT", "VENUE_TYPE_CEILING_PT",
+    "STYLE_SHEET", "STYLE_FOREIGN_DRIFT_FRAC", "STYLE_FOREIGN_KEYS_MIN", "CONTENT_WIDTH_PT", "VENUE_WIDTH_PT", "VENUE_TYPE_CEILING_PT",
     "VENUE_PANEL_LABEL_PT",
     "content_width_pt", "type_ceiling_pt", "x_height_fraction",
     "page_scale", "CONFIG_FILENAMES", "CONFIG_TABLE", "CONFIG_ALIASES",
@@ -104,10 +107,11 @@ __all__ = [
     "RAMP_SPACING_TOL", "RAMP_MIN_STEPS", "check_colormap", "check_fonts",
     "ALT_TEXT_ATTR", "ALT_TEXT_MIN_CHARS", "describe",
     "ALT_TEXT_KEY_BY_SUFFIX", "ALT_TEXT_KEY_DEFAULT",
-    "ALT_TEXT_UNSUPPORTED_SUFFIXES", "alt_metadata", "check_alt_text",
-    "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES",
+    "ALT_TEXT_UNSUPPORTED_SUFFIXES", "alt_metadata", "check_alt_text", "check_mark_contrast",
+    "check_style_sheet", "GATE_INPUTS", "Gate", "GATES", "ADVISORY_GATES", "ACCESSIBILITY_GATES",
+    "GATE_LABELS",
     "audit", "report", "AUDIT_SCHEMA", "audit_json", "self_test_figure",
-    "main",
+    "figures_from_script", "main",
 ]
 
 
@@ -150,6 +154,19 @@ DID_NOT_RUN = "did not run: "
 # The opening of a row whose gate raised. `suggest_fixes` skips it the way it
 # skips `DID_NOT_RUN`: the gate measured nothing about the figure.
 GATE_RAISED = "gate raised "
+
+# The opening of a passing row whose gate found nothing in the figure it reads:
+# no colormapped artist, no line panel, fewer than two mark sizes. The status
+# stays `True`, so a build is not failed by an absence, but the detail says the
+# PASS is not evidence about the figure.
+NOTHING_TO_CHECK = "nothing to check: "
+
+# The last line both CLIs print. Written out in each file rather than imported,
+# for the reason `DID_NOT_RUN` gives: these files are vendored one at a time.
+# `tests/test_verdict_line.py` holds the two copies equal.
+VERDICT_PASS = "ALL CHECKS PASS"
+VERDICT_FAIL = "FIX THE MARKED CHECKS"
+VERDICT_ADVISORIES = " (with advisories - act on the WARN rows)"
 
 # The resolution every pixel measurement in this file is taken at, regardless of
 # what the figure was authored at.
@@ -356,6 +373,15 @@ TEXT_FOOTPRINT_MIN_PX = 60
 # PAGE) does.
 TEXT_CONTRAST_MIN = 4.5
 TEXT_CONTRAST_MIN_LARGE = 3.0
+# WCAG 2.2 SC 1.4.11, read by `check_mark_contrast`, which only
+# `strict_accessibility` runs. A standard's number, not a measured one: WCAG
+# takes 3:1 from ISO 9241-3 and ANSI/HFS 100-1988, where it is a minimum for
+# text and normal vision, and carries it to graphics by analogy with large
+# text. No experiment on chart marks is cited there.
+MARK_CONTRAST_MIN = 3.0
+# The slots of `figure.mplstyle` that clear it on white. They also clear
+# `check_palette.check` over all pairs.
+MARK_CONTRAST_HUES = ("#009E73", "#0072B2", "#D55E00", "#CC79A7")
 # The sizes at which WCAG calls text large, ON PAGE. They select which of the
 # two floors above applies, so they are thresholds in their own right.
 LARGE_TEXT_PT = 18.0
@@ -495,6 +521,17 @@ SHARE_SPAN_RATIO_MAX = 2.0
 # not one. None means "look beside this script, then in `assets/` next to it".
 STYLE_SHEET = None
 
+# When `check_style_sheet` reads the drift as a different sheet in effect rather
+# than a forgotten or overridden one: at least this share of the sheet's keys
+# differ, and at least `STYLE_FOREIGN_KEYS_MIN` of those sit away from
+# matplotlib's own defaults. Stock matplotlib differs on 34 of the 40 keys with
+# every one at its default; the figure-gate sheet with two keys overridden
+# differs on 2. Of the 28 styles matplotlib 3.10 ships, 17 move 3 to 22 keys
+# off stock and pass; the other 11 move at most one, the colour cycle, which
+# cannot be told from a forgotten sheet, and still warn.
+STYLE_FOREIGN_DRIFT_FRAC = 0.5
+STYLE_FOREIGN_KEYS_MIN = 2
+
 # SET THIS PER PROJECT: the usable width, in points, of the page the figure
 # lands in. Render one page, place a full-width figure, measure it. Within ~5%
 # is fine, since it only sets the type floor.
@@ -514,7 +551,7 @@ CONTENT_WIDTH_PT = None
 # general answer and it is also the step people skip, so the common cases are
 # here already. Pass one as `venue=` rather than editing CONTENT_WIDTH_PT.
 #
-# The six rows tagged TL2026 were measured rather than copied, on TeX Live 2026
+# The nine rows tagged TL2026 were measured rather than copied, on TeX Live 2026
 # (pdfTeX 3.141592653-2.6-1.40.29), by typesetting an empty document in the
 # class and reading the log:
 #
@@ -542,7 +579,7 @@ VENUE_WIDTH_PT = {
     "nature-column": 252.28,       # single column, 89mm
     "article-letter": 345.0,       # \textwidth, article 10pt letterpaper
     "article-a4": 418.25,          # \textwidth, article 10pt a4paper
-    # TL2026, measured. amsart and siam are one-column classes, so their
+    # TL2026, measured. amsart, siam and llncs are one-column classes, so their
     # \columnwidth is the same number and is not listed twice.
     "amsart": 360.0,               # \textwidth, amsart 2020/05/29 v2.20.6
     "siam": 370.38,                # \textwidth, siamart220329 2022/03/29 v1.4.4
@@ -550,6 +587,9 @@ VENUE_WIDTH_PT = {
     "revtex-column": 246.0,        # \columnwidth, same run: APS reprint is two-column
     "beamer-43": 307.29,           # \textwidth, beamer 2026/01/22 v3.77 (128x96mm)
     "beamer-169": 398.34,          # \textwidth, same class [aspectratio=169]
+    "elsarticle": 522.0,           # \textwidth, elsarticle 2026/01/09 3.5 [5p]
+    "elsarticle-column": 252.0,    # \columnwidth, same run: 5p is two-column
+    "llncs": 347.12,               # \textwidth, llncs 2025/02/25 v2.26
 }
 
 # Published maxima for text in a figure, by `VENUE_WIDTH_PT` key. Nature:
@@ -2488,7 +2528,7 @@ def check_mark_ratio(fig: Figure) -> tuple[bool | str, str]:
         if worst is None or ratio > worst[0]:
             worst = (ratio, sizes[0], sizes[-1], sizes[-1] / sizes[-2])
     if worst is None:
-        return True, "fewer than two mark sizes"
+        return True, NOTHING_TO_CHECK + "fewer than two mark sizes"
     ratio, lo, hi, gap = worst
     if ratio <= MARK_RATIO_MAX:
         fix = ""
@@ -4181,6 +4221,8 @@ def _area_px(artist: Any) -> tuple[list[np.ndarray], bool]:
     out = []
     for path in paths:
         for poly in path.to_polygons(closed_only=filled):
+            # A list, not an array, for an unclosed path with no codes.
+            poly = np.asarray(poly, dtype=float)
             poly = poly[np.isfinite(poly).all(axis=1)]
             if len(poly) >= 2:
                 out.append(poly)
@@ -4307,8 +4349,10 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
     # deutan.
     tritan = min(sep["tritan"] for _, _, sep, _ in measured)
 
+    # Both clauses open "worst a vs b", so each is named for the vision it
+    # measured; the palette table names them in its row labels instead.
     def cvd(a: str, b: str, sep: dict[str, Any]) -> str:
-        return cp._cvd_detail(a, b, sep["cvd"], sep["cvd_kind"],
+        return "CVD " + cp._cvd_detail(a, b, sep["cvd"], sep["cvd_kind"],
                               sep["cvd_severity"], tritan, fix=False)
 
     fails, notes = [], []
@@ -4320,7 +4364,7 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
         # the row can see are the ones worth naming.
         fails.append(cvd(a, b, sep)
                      + "  [FIX] separate the pair by dash, marker, hatch "
-                       "or mark type as well as hue, or re-step")
+                       "or mark type as well as hue, or move one of the pair")
     else:
         a, b, sep, _ = min(measured, key=lambda m: m[2]["cvd"])
         detail = cvd(a, b, sep)
@@ -4330,7 +4374,7 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
         notes.append(detail)
     # Normal vision: excused by nothing.
     a, b, sep, _ = min(measured, key=lambda m: m[2]["normal"])
-    detail = cp._normal_detail(a, b, sep["normal"])
+    detail = "normal vision " + cp._normal_detail(a, b, sep["normal"])
     (fails if sep["normal"] < cp.NORMAL_FLOOR else notes).append(detail)
     return fails, notes
 
@@ -4394,9 +4438,10 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
     artists_by_ax = _data_artists_by_axes(fig)
     by_ax = {ax: _flatten(artists) for ax, artists in artists_by_ax.items()}
     if not by_ax:
-        return True, "no categorical series colors"
+        return True, NOTHING_TO_CHECK + "no categorical series colors"
 
-    fails, notes = [], []
+    fails: list[str] = []
+    notes: list[str] = []
     cp: Any = _sibling("check_palette")
     if cp is None:
         notes.append("check_palette.py is not importable beside this file, "
@@ -4411,11 +4456,19 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
                          + ", so separation went unchecked")
             cp = None
 
+    # Each finding is tagged with its panel, and a finding several panels share
+    # is said once with all of them named: two panels drawing one pair printed
+    # the same clauses twice, with nothing to say which panel was which.
+    panel = {ax: i for i, ax in enumerate(_all_axes(fig))}
+    found: dict[tuple[bool, str], list[int | str]] = {}
+
     for ax, items in by_ax.items():
         distinct = list(dict.fromkeys(h for h, _, _ in items))
+        ax_fails: list[str] = []
+        ax_notes: list[str] = []
 
         if len(distinct) > MAX_SERIES_HUES:
-            fails.append(f"{len(distinct)} distinct data hues in one panel, "
+            ax_fails.append(f"{len(distinct)} distinct data hues in one panel, "
                          f"theme has {MAX_SERIES_HUES}  [FIX] fold the tail into "
                          "'Other' or facet")
 
@@ -4431,7 +4484,7 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
                 by_hue_kind.setdefault((h, kind), set()).add(label)
         for (h, kind), labels in sorted(by_hue_kind.items()):
             if len(labels) > 1:
-                fails.append(f"{h} carries {len(labels)} identities "
+                ax_fails.append(f"{h} carries {len(labels)} identities "
                              f"{sorted(labels)} on {kind} artists"
                              "  [FIX] set an explicit color per series, or facet"
                              "  [WHY] the color cycle wrapped")
@@ -4439,22 +4492,33 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
         if len(distinct) >= 2 and cp is not None:
             fails_ax, notes_ax = _separation(cp, ax, distinct,
                                              artists_by_ax[ax])
-            fails += fails_ax
-            notes += notes_ax
+            ax_fails += fails_ax
+            ax_notes += notes_ax
+
+        for failed, texts in ((True, ax_fails), (False, ax_notes)):
+            if texts:
+                found.setdefault((failed, "; ".join(texts)), []).append(
+                    panel.get(ax, "?"))
+
+    for (failed, text), where in found.items():
+        tagged = ", ".join(f"ax{i}" for i in where) + ": " + text
+        (fails if failed else notes).append(tagged)
 
     max_per_panel = max(
         (len(list(dict.fromkeys(h for h, _, _ in items)))
          for items in by_ax.values()), default=0)
     head = f"up to {max_per_panel} data hues per panel"
     if fails:
-        return False, f"{head}: " + "; ".join(fails)
+        return False, f"{head}; " + "; ".join(fails)
     if cp is None:
         # The hue-count and identity-collision checks above ran; separation,
         # the reason this row exists, did not. A pass would say otherwise.
-        return "warn", (DID_NOT_RUN + f"{head}: " + "; ".join(notes)
+        return "warn", (DID_NOT_RUN + f"{head}; " + "; ".join(notes)
                         + "  [FIX] copy check_palette.py in beside it, or "
                         "install the package")
-    return True, f"{head}: " + ("; ".join(notes) if notes else "nothing to compare")
+    if max_per_panel < 2 and not notes:
+        return True, NOTHING_TO_CHECK + f"{head}, so no pair to separate"
+    return True, f"{head}; " + ("; ".join(notes) if notes else "nothing to compare")
 
 
 # --- structure --------------------------------------------------------------
@@ -4726,7 +4790,7 @@ def check_identity_channel(fig: Figure) -> tuple[bool | str, str]:
     """
     labeled = {h for h, label in _data_colors(fig) if label}
     if len(labeled) < 2:
-        return True, "fewer than two identified series"
+        return True, NOTHING_TO_CHECK + "fewer than two identified series"
     panels = _all_axes(fig)
     if (any(f.legends for f in _all_figures(fig))
             or any(ax.get_legend() is not None for ax in panels)):
@@ -5188,7 +5252,7 @@ def check_label_attribution(fig: Figure, r: Any) -> tuple[bool | str, str]:
                 bad.append(f"{str(t.get_text())[:22]!r} is {d_own:.0f}px from "
                            f"its own curve and {d_other:.0f}px from another")
     if not checked:
-        return True, "no direct labels matched to a series"
+        return True, NOTHING_TO_CHECK + "no direct labels matched to a series"
     if not bad:
         return True, f"{checked} direct label{'s' if checked != 1 else ''}, "\
                      f"each nearest the curve it names"
@@ -5862,7 +5926,7 @@ def check_banking(fig: Figure) -> tuple[bool | str, str]:
         bad.append(f"ax{i} banking wants the panel {by:.3g}x "
                    + ("taller" if factor > 1 else "wider"))
     if not seen:
-        return True, "no line panel whose aspect encodes a rate"
+        return True, NOTHING_TO_CHECK + "no line panel whose aspect encodes a rate"
     if not bad:
         lo, hi = f"{min(seen):.2g}", f"{max(seen):.2g}"
         return True, (f"{len(seen)} line panel"
@@ -6087,7 +6151,7 @@ def check_colormap(fig: Figure) -> tuple[bool | str, str]:
     if not seen:
         if fails:
             return False, "; ".join(fails)
-        return True, "no colormapped artists"
+        return True, NOTHING_TO_CHECK + "no colormapped artists"
 
     for name, cmap in sorted(seen.items()):
         if cmap.N < cp.CMAP_QUALITATIVE_N:
@@ -6177,9 +6241,10 @@ def check_fonts(fig: Figure) -> tuple[bool | str, str]:
     type3 = [k for k in ("pdf.fonttype", "ps.fonttype")
              if int(mpl.rcParams[k]) == 3]
     if type3:
-        notes.append(f"{' and '.join(type3)} = 3 (Type 3)  [FIX] IEEE PDF eXpress "
-                     "refuses the upload and ACM/Elsevier catch it in "
-                     "production; set both to 42")
+        notes.append(f"{' and '.join(type3)} = 3 (Type 3)  [FIX] set "
+                     "pdf.fonttype and ps.fonttype to 42  [WHY] IEEE PDF "
+                     "eXpress refuses the upload, and ACM and Elsevier catch "
+                     "it in production")
 
     family = mpl.rcParams["font.family"]
     families = ([family] if isinstance(family, str) else list(family)) or [
@@ -6356,13 +6421,170 @@ def check_alt_text(fig: Figure) -> tuple[bool | str, str]:
     text = str(getattr(fig, ALT_TEXT_ATTR, "") or "").strip()
     if not text:
         return "warn", ("no description attached  [FIX] describe(fig, \"...\") "
-                        "and pass alt_metadata(fig, path) to savefig; if the "
-                        "document's caption carries it, this row is discharged")
+                        "and pass alt_metadata(fig, path) to savefig, or "
+                        "ignore this row if the caption already describes "
+                        "the figure")
     if len(text) < ALT_TEXT_MIN_CHARS:
-        return "warn", (f"description is {len(text)} characters — that is a "
-                        "title, not a description of what the reader would "
-                        "have seen")
+        return "warn", (f"description is {len(text)} characters, under "
+                        f"{ALT_TEXT_MIN_CHARS}  [FIX] say what the axes carry "
+                        "and what the data shows  [WHY] that names the figure "
+                        "rather than describing it")
     return True, f"described in {len(text)} characters"
+
+
+def _check_alt_text_required(fig: Figure) -> tuple[bool | str, str]:
+    """`check_alt_text`, failing where it warns, for a figure with no caption
+    to lean on."""
+    status, detail = check_alt_text(fig)
+    if status is True:
+        return status, detail
+    return False, detail.replace(
+        ", or ignore this row if the caption already describes the figure", "")
+
+
+def _ground_rgb(fig: Figure, ax: Axes) -> tuple[float, float, float]:
+    """The colour behind a panel's marks, 0-1: the page, then the figure's
+    face, then the face of each axes sharing the panel's frame. A twin hides
+    its own face, so its marks sit on its host's."""
+    from matplotlib.colors import to_rgba
+    layers = [to_rgba(fig.get_facecolor())]
+    owner = ax.figure
+    if owner is not None and owner is not fig:
+        layers.append(to_rgba(owner.get_facecolor()))
+    here = ax.get_position().bounds
+    for other in _all_axes(fig):
+        if (other is ax or (other.figure is owner and max(
+                abs(a - b) for a, b in zip(other.get_position().bounds, here))
+                <= FRAME_TOL)):
+            if other.get_visible() and other.axison and other.patch.get_visible():
+                layers.append(to_rgba(other.get_facecolor()))
+    ground = (1.0, 1.0, 1.0)
+    for layer in layers:
+        ground = _over(layer[:3], layer[3], ground)
+    return ground
+
+
+def _paints(artist: Any) -> list[list[tuple[float, ...]]]:
+    """The RGBA paints of each element an artist draws. One element is a line
+    with its markers, a patch, or one member of a collection; its face and its
+    edge are two paints, and either can make it visible."""
+    import numpy as np
+    from matplotlib.collections import Collection
+    from matplotlib.colors import to_rgba
+    from matplotlib.lines import Line2D
+    if isinstance(artist, Line2D):
+        alpha = artist.get_alpha()
+        out = []
+        stroke = str(artist.get_linestyle()).strip().lower()
+        if stroke not in ("none", "", " ") and artist.get_linewidth() > 0:
+            out.append(to_rgba(artist.get_color(), alpha))
+        if not _no_marker(artist.get_marker()):
+            if str(artist.get_fillstyle()) != "none":
+                out.append(to_rgba(artist.get_markerfacecolor(), alpha))
+            if artist.get_markeredgewidth() > 0:
+                out.append(to_rgba(artist.get_markeredgecolor(), alpha))
+        elements = [out]
+    elif isinstance(artist, Collection):
+        faces = [to_rgba(c) for c in artist.get_facecolor()]
+        edges = [to_rgba(c) for c in artist.get_edgecolor()]
+        # `EventCollection.get_linewidth` returns one number, not a list.
+        widths = [float(w) for w in np.atleast_1d(artist.get_linewidth())]
+        widths = widths or [0.0]
+        # Cycled independently by matplotlib, so an element is a triple.
+        elements = [
+            ([faces[k % len(faces)]] if faces else [])
+            + ([edges[k % len(edges)]]
+               if edges and widths[k % len(widths)] > 0 else [])
+            for k in range(max(len(faces), len(edges)))]
+    else:
+        out = [artist.get_facecolor()] if artist.get_fill() else []
+        if artist.get_linewidth() > 0:
+            out.append(artist.get_edgecolor())
+        elements = [out]
+    kept = [tuple(p for p in el if p[3] > 0) for el in elements]
+    return [list(el) for el in dict.fromkeys(kept) if el]
+
+
+def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
+    """Whether each categorical mark reaches `MARK_CONTRAST_MIN` against the
+    ground of its panel, with transparency applied. Run by
+    `strict_accessibility` only.
+
+    A mark passes when its face or its edge reaches the floor, so a dark
+    outline carries a pale fill. A direct label does not excuse a mark: WCAG
+    exempts a graphic whose values are also given as text, and a label that
+    names a series gives no values.
+
+    Not measured, so a pass does not cover it: gridlines, marks in
+    `INK_TOKENS`, contrast between touching marks, and the colours inside an
+    image. Marks over an image or a filled colormap, and marks coloured by
+    value, warn as not measured. The ratio is compared unrounded, as WCAG
+    asks.
+    """
+    import math
+
+    from matplotlib.colors import to_hex
+    from matplotlib.collections import LineCollection, PathCollection
+
+    found: dict[str, list[int]] = {}
+    unmeasured: list[str] = []
+    measured = 0
+    for i, ax in enumerate(_all_axes(fig)):
+        if not ax.get_visible():
+            continue
+        mapped = [c for c in ax.collections if c.get_visible()
+                  and c.get_array() is not None]
+        by_value = [c for c in mapped
+                    if isinstance(c, (LineCollection, PathCollection))]
+        marks = [artist for artist, *_ in _data_artists(ax)]
+        if by_value:
+            unmeasured.append(f"ax{i} has marks coloured by value")
+        if marks and (len(mapped) > len(by_value)
+                      or any(im.get_visible() for im in ax.images)):
+            unmeasured.append(f"ax{i} has marks over an image or a colormap")
+            continue
+        ground = _ground_rgb(fig, ax)
+        behind = [255 * g for g in ground]
+        for artist in marks:
+            for paints in _paints(artist):
+                measured += 1
+                best, paint = max(
+                    (_contrast_255([255 * c for c in _over(p[:3], p[3], ground)],
+                                   behind), p) for p in paints)
+                if best < MARK_CONTRAST_MIN:
+                    alpha = f" at alpha {paint[3]:.2g}" if paint[3] < 1 else ""
+                    # Floored, so 2.996 cannot print as the 3.00 it misses.
+                    said = (f"{to_hex(paint)}{alpha} at "
+                            f"{math.floor(best * 100) / 100:.2f}:1")
+                    panels = found.setdefault(said, [])
+                    if i not in panels:
+                        panels.append(i)
+    skipped = "; not measured: " + ", ".join(unmeasured) if unmeasured else ""
+    if found:
+        return False, (
+            f"under {MARK_CONTRAST_MIN}:1 on the ground: "
+            + "; ".join(", ".join(f"ax{i}" for i in where) + ": " + said
+                        for said, where in found.items())
+            + skipped + "  [FIX] outline the mark in a dark edge, or use a "
+            "darker hue; on white "
+            + ", ".join(MARK_CONTRAST_HUES) + " clear it  [WHY] WCAG 2.2 "
+            "SC 1.4.11: a reader with low vision may not see the mark at all")
+    if unmeasured:
+        return "warn", ((f"{measured} marks reach {MARK_CONTRAST_MIN}:1"
+                         if measured else "no mark measured")
+                        + skipped + "  [FIX] check those marks by eye, or "
+                        "give them a dark edge")
+    if not measured:
+        return True, NOTHING_TO_CHECK + "no categorical marks"
+    return True, f"{measured} marks reach {MARK_CONTRAST_MIN}:1 on the ground"
+
+
+def _rc_equal(a: Any, b: Any) -> bool:
+    """Two rcParams values compared, a numpy array of comparisons folded."""
+    same = a == b
+    if not isinstance(same, bool):
+        same = bool(getattr(same, "all", lambda: same)())
+    return same
 
 
 def check_style_sheet(fig: Figure) -> tuple[bool | str, str]:
@@ -6409,19 +6631,8 @@ def check_style_sheet(fig: Figure) -> tuple[bool | str, str]:
             named.append(before_comment.split(":", 1)[0].strip())
     dropped = sorted({k for k in named if k in mpl.rcParams
                       and k not in written})
-    drift = []
-    for key, value in written.items():
-        try:
-            same = mpl.rcParams[key] == value
-        except KeyError:
-            continue
-        if not isinstance(same, bool):        # a numpy array of comparisons
-            # B023 reads the lambda as capturing the loop variable late. It is
-            # called on the same line it is built, before the loop advances, so
-            # there is no later binding for it to see.
-            same = bool(getattr(same, "all", lambda: same)())  # noqa: B023
-        if not same:
-            drift.append(key)
+    drift = [key for key, value in written.items()
+             if key in mpl.rcParams and not _rc_equal(mpl.rcParams[key], value)]
     if dropped:
         return "warn", (f"{len(dropped)} keys in {path.name} did not parse and "
                         f"were dropped: {dropped[:5]}"
@@ -6430,6 +6641,14 @@ def check_style_sheet(fig: Figure) -> tuple[bool | str, str]:
                         "in a style sheet")
     if not drift:
         return True, f"all {len(written)} keys match {path.name}"
+    stock = mpl.rcParamsDefault
+    foreign = [k for k in drift if not _rc_equal(mpl.rcParams[k], stock[k])]
+    if (len(drift) >= STYLE_FOREIGN_DRIFT_FRAC * len(written)
+            and len(foreign) >= STYLE_FOREIGN_KEYS_MIN):
+        return True, (NOTHING_TO_CHECK + f"a different sheet is in effect "
+                      f"({len(drift)} of {len(written)} keys differ from "
+                      f"{path.name}, {len(foreign)} set away from matplotlib's "
+                      "defaults)")
     return "warn", (f"{len(drift)} of {len(written)} keys differ from "
                     f"{path.name}: {sorted(drift)[:5]}"
                     f"{' ...' if len(drift) > 5 else ''}  [FIX] the sheet is not "
@@ -6451,6 +6670,10 @@ class Gate(NamedTuple):
     or "warn", and a gate marked `advisory` never returns False. `detail` is
     the text the report prints beside the row.
 
+    `name` is the row's stable id, the first item of every row `audit` returns
+    and the JSON `name` key. `label`, when set, is what `report` prints in its
+    place, for a name a reader cannot decode; empty means print `name`.
+
     `needs` is the part worth having. The gates do not take the same arguments
     - some want the renderer, some the already-drawn canvas, some the page
     scale - and for as long as `audit` spelled each call out by hand, that
@@ -6467,6 +6690,7 @@ class Gate(NamedTuple):
     func: Callable[..., tuple[bool | str, str]]
     advisory: bool = False
     needs: tuple[str, ...] = ()
+    label: str = ""
 
 
 GATES = (
@@ -6474,7 +6698,7 @@ GATES = (
     Gate("Text collision", check_collisions, needs=("r",)),
     Gate("Text readability", check_text_readability,
          needs=("r", "canvas", "scale", "placed_frac", "venue")),
-    Gate("Contrast stack", check_contrast_stack),
+    Gate("Contrast stack", check_contrast_stack, label="Opacity levels"),
     Gate("Mark ratio", check_mark_ratio),
     Gate("Overplotting", check_overplotting, advisory=True),
     Gate("Axis redundancy", check_redundancy, needs=("r",)),
@@ -6482,13 +6706,14 @@ GATES = (
          needs=("r", "scale", "placed_frac", "venue")),
     Gate("Line weight", check_line_weight,
          needs=("scale", "placed_frac", "venue")),
-    Gate("Banking", check_banking, advisory=True),
+    Gate("Banking", check_banking, advisory=True, label="Aspect (banking)"),
     Gate("Ink coverage", check_ink, advisory=True,
          needs=("context_axes", "canvas")),
     Gate("Series color", check_series_color),
     Gate("Dual axis", check_dual_axis),
-    Gate("Form", check_form),
-    Gate("Identity channel", check_identity_channel, advisory=True),
+    Gate("Form", check_form, label="Chart form"),
+    Gate("Identity channel", check_identity_channel, advisory=True,
+         label="Hue-only identity"),
     Gate("Label attribution", check_label_attribution, needs=("r",)),
     Gate("Style sheet", check_style_sheet, advisory=True),
     Gate("Contour dash", check_contour_dash, advisory=True),
@@ -6499,11 +6724,24 @@ GATES = (
 
 ADVISORY_GATES = _advisory_gates()
 
+# What `strict_accessibility` runs after the rest of `GATES`. The first stands
+# in for the advisory row of the same name. Kept out of `GATES`, so the default
+# audit returns the rows it always has.
+ACCESSIBILITY_GATES = (
+    Gate("Alt text", _check_alt_text_required),
+    Gate("Mark contrast", check_mark_contrast),
+)
+
+# The name `report` prints for a row, where a gate sets one. `audit`, the JSON
+# and `suggest_fixes` keep `Gate.name`.
+GATE_LABELS = {gate.name: gate.label for gate in GATES if gate.label}
+
 
 def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
           *,
           context_axes: Sequence[Axes] | None = None,
           venue: str | None = None,
+          strict_accessibility: bool = False,
           ) -> tuple[bool, list[tuple[str, bool | str, str]]]:
     """Run every gate over a figure. Returns `(ok, rows)`.
 
@@ -6538,18 +6776,22 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
         placed_frac: Fraction of the content width the figure is placed at.
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
+        strict_accessibility: Fail a missing or short description, and add
+            the `Mark contrast` row. See `ACCESSIBILITY_GATES`.
 
     Returns:
         `(ok, rows)`. `rows` are `(label, status, detail)`, one per gate, in
         report order; `ok` is False only when a row is a hard False.
     """
     with _measuring(fig):
-        rows = _rows(fig, scale, placed_frac, venue, context_axes)
+        rows = _rows(fig, scale, placed_frac, venue, context_axes,
+                     strict_accessibility)
     return all(s is not False for _, s, _ in rows), rows
 
 
 def _rows(fig: Figure, scale: float | None, placed_frac: float,
           venue: str | None, context_axes: Sequence[Axes] | None,
+          strict_accessibility: bool = False,
           ) -> list[tuple[str, bool | str, str]]:
     """Every gate's row, measured on one canvas at `MEASURE_DPI`.
 
@@ -6566,7 +6808,12 @@ def _rows(fig: Figure, scale: float | None, placed_frac: float,
     # renderer to a `scale` parameter the moment a signature was reordered,
     # which is a wrong number rather than an exception.
     rows: list[tuple[str, bool | str, str]] = []
-    for gate in GATES:
+    gates: tuple[Gate, ...] = GATES
+    if strict_accessibility:
+        hard = {gate.name for gate in ACCESSIBILITY_GATES}
+        gates = (*(g for g in GATES if g.name not in hard),
+                 *ACCESSIBILITY_GATES)
+    for gate in gates:
         try:
             status, detail = gate.func(
                 fig, **{n: available[n] for n in gate.needs})
@@ -6597,11 +6844,12 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
            placed_frac: float = 1.0,
            *,
            context_axes: Sequence[Axes] | None = None,
-           venue: str | None = None, suggest: bool = False) -> bool:
+           venue: str | None = None, suggest: bool = False,
+           strict_accessibility: bool = False) -> bool:
     """`audit()`, printed. Returns the same `ok` bool and nothing else.
 
     The arguments are `audit`'s, plus `name` for the heading. Advisory rows
-    print as WARN and do not change the verdict, so a figure can be COMPOSED
+    print as WARN and do not change the verdict, so a figure can pass
     with advisories; only a hard FAIL makes this return False.
 
     `suggest=True` prints what `suggest_fixes.py` has to offer for the marked
@@ -6625,21 +6873,25 @@ def report(fig: Figure, name: str = "", scale: float | None = None,
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
         suggest: Print `suggest_fixes` remedies under the table.
+        strict_accessibility: Fail a missing or short description, and add
+            the `Mark contrast` row. See `ACCESSIBILITY_GATES`.
 
     Returns:
         `audit`'s `ok` bool. Advisory rows print as WARN without changing it.
     """
     ok, rows = audit(fig, scale, placed_frac,
-                     context_axes=context_axes, venue=venue)
-    print(f"\nComposition audit{': ' + name if name else ''}")
+                     context_axes=context_axes, venue=venue,
+                     strict_accessibility=strict_accessibility)
+    mode = " (strict accessibility)" if strict_accessibility else ""
+    print(f"\nComposition audit{mode}{': ' + name if name else ''}")
     warned = False
-    for label, status, detail in rows:
+    for name, status, detail in rows:
         tag = "WARN" if status == "warn" else ("PASS" if status else "FAIL")
         warned = warned or status == "warn"
-        print(f"  [{tag}] {label:<18} {detail}")
-    verdict = "COMPOSED" if ok else "FIX THE MARKED CHECKS"
+        print(f"  [{tag}] {GATE_LABELS.get(name, name):<18} {detail}")
+    verdict = VERDICT_PASS if ok else VERDICT_FAIL
     if ok and warned:
-        verdict += " (with advisories)"
+        verdict += VERDICT_ADVISORIES
     print(f"\n  -> {verdict}\n")
     if suggest:
         _print_suggestions(rows)
@@ -6658,7 +6910,11 @@ def _print_suggestions(rows: Sequence[tuple[str, bool | str, str]]) -> None:
         print("  suggest_fixes.py is not importable beside this file, so no "
               "remedies were offered\n")
         return
-    lines = suggest_fixes.format_suggestions(rows, indent="  ")
+    # A vendored `suggest_fixes.py` can predate the `labels` argument.
+    import inspect
+    takes = inspect.signature(suggest_fixes.format_suggestions).parameters
+    extra = {"labels": GATE_LABELS} if "labels" in takes else {}
+    lines = suggest_fixes.format_suggestions(rows, indent="  ", **extra)
     if not lines:
         return
     print("  What to do about the marked rows:")
@@ -6689,7 +6945,8 @@ def audit_json(fig: Figure, scale: float | None = None,
                *,
                name: str = "",
                context_axes: Sequence[Axes] | None = None,
-               venue: str | None = None) -> str:
+               venue: str | None = None,
+               strict_accessibility: bool = False) -> str:
     """`audit()`, as a JSON document. Returns the text, and prints nothing.
 
     `report` is for a person reading a terminal; this is for a build that has to
@@ -6729,6 +6986,8 @@ def audit_json(fig: Figure, scale: float | None = None,
         name: Recorded as `inputs.name`, for telling stored artifacts apart.
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
+        strict_accessibility: Fail a missing or short description, and add
+            the `Mark contrast` row. See `ACCESSIBILITY_GATES`.
 
     Returns:
         A JSON object as text, with `schema`, `tool`, `ok`, `inputs` and `rows`.
@@ -6736,7 +6995,8 @@ def audit_json(fig: Figure, scale: float | None = None,
     import json
 
     ok, rows = audit(fig, scale, placed_frac,
-                     context_axes=context_axes, venue=venue)
+                     context_axes=context_axes, venue=venue,
+                     strict_accessibility=strict_accessibility)
     return json.dumps({
         "schema": AUDIT_SCHEMA,
         "tool": "check_figure",
@@ -6750,6 +7010,7 @@ def audit_json(fig: Figure, scale: float | None = None,
                       else page_scale(fig, placed_frac, venue)),
             "figsize_in": list(fig.get_size_inches()),
             "context_axes": 0 if context_axes is None else len(context_axes),
+            "strict_accessibility": strict_accessibility,
         },
         "rows": _rows_json(rows),
     }, indent=2)
@@ -6773,13 +7034,125 @@ def self_test_figure() -> Figure:
     return fig
 
 
+def figures_from_script(path: Any, argv: Sequence[str] = (), *,
+                        cwd: Any = None) -> list[tuple[str, Figure]]:
+    """Run a matplotlib script and return the figures it built, as `(name, fig)`.
+
+    A figure is collected when the script saves it, named by the path it was
+    saved to, and when it is still open at the end, named `figure N`. A figure
+    closed unsaved is not collected, and neither is one open before the call. The script runs as `__main__` on the Agg
+    backend, with `argv` as its arguments and its own directory first on
+    `sys.path`. `savefig` still writes its file and `show` returns at once.
+
+    Args:
+        path: The script.
+        argv: Its arguments, without the script name.
+        cwd: The directory to run it in. The current one when omitted.
+
+    Returns:
+        Saved figures in the order they were first saved, then open ones in
+        figure-number order.
+
+    Raises:
+        SystemExit: When the script exits with a nonzero code. Any other
+            exception the script raises propagates.
+    """
+    import os
+    import runpy
+
+    import matplotlib
+    matplotlib.use("agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.figure import Figure as _Figure
+
+    script = Path(path).resolve()
+    found: dict[int, tuple[str, Figure]] = {}
+    real_savefig, real_show = _Figure.savefig, plt.show
+
+    def savefig(self: Figure, fname: Any, *args: Any, **kwargs: Any) -> Any:
+        if id(self) not in found:
+            found[id(self)] = (os.fspath(fname) if isinstance(fname, (str, os.PathLike))
+                               else f"figure {getattr(self, 'number', '?')}", self)
+        return real_savefig(self, fname, *args, **kwargs)
+
+    already_open = set(plt.get_fignums())
+    saved_argv, saved_path, saved_cwd = list(sys.argv), list(sys.path), os.getcwd()
+    _Figure.savefig = savefig  # type: ignore[method-assign]
+    plt.show = lambda *args, **kwargs: None
+    try:
+        sys.argv = [str(script), *argv]
+        sys.path.insert(0, str(script.parent))
+        if cwd is not None:
+            os.chdir(cwd)
+        try:
+            runpy.run_path(str(script), run_name="__main__")
+        except SystemExit as stop:
+            if stop.code not in (None, 0):
+                raise
+        for num in sorted(set(plt.get_fignums()) - already_open):
+            fig = plt.figure(num)
+            if id(fig) not in found:
+                found[id(fig)] = (f"figure {num}", fig)
+    finally:
+        _Figure.savefig = real_savefig  # type: ignore[method-assign]
+        plt.show = real_show
+        sys.argv, sys.path[:] = saved_argv, saved_path
+        os.chdir(saved_cwd)
+    return list(found.values())
+
+
+def _parse_args(argv: Sequence[str]) -> Any:
+    """The command line as a namespace: `venues`, `config`, `script`, `venue`,
+    `script_argv`. Anything it cannot act on exits 2, because falling through
+    to the self-test exits 0 without reading the caller's figure."""
+    import argparse
+
+    head, rest = list(argv), []
+    split = "--" in head
+    if split:
+        at = head.index("--")
+        head, rest = head[:at], head[at + 1:]
+    ap = argparse.ArgumentParser(
+        prog="check-figure", allow_abbrev=False,
+        usage="%(prog)s [-h] [--venues | --config | "
+              "--script PATH [--venue NAME] [--strict-accessibility] "
+              "[-- ARGS ...]]",
+        description="Audit the figures a matplotlib script draws. With no "
+                    "arguments, run the self-test on a deliberately bad figure.")
+    ap.add_argument("--script", metavar="PATH",
+                    help="run PATH and audit every figure it saves or leaves "
+                         "open; arguments after -- go to it")
+    ap.add_argument("--venue", metavar="NAME",
+                    help="the venue whose width and type limits apply")
+    ap.add_argument("--strict-accessibility", action="store_true",
+                    help="fail a figure with no description, or with a mark "
+                         "under 3:1 against its background")
+    ap.add_argument("--venues", action="store_true",
+                    help="list the venue names and widths")
+    ap.add_argument("--config", action="store_true",
+                    help="print the configuration in effect and its keys")
+    args, extra = ap.parse_known_args(head)
+    if extra:
+        hint = next((f"; to audit a script, use --script {a}" for a in extra
+                     if a.endswith(".py") and args.script is None), "")
+        ap.error("unrecognized arguments: " + " ".join(extra) + hint)
+    if args.script is None and (args.venue is not None or split
+                                or args.strict_accessibility):
+        ap.error("--venue, --strict-accessibility and arguments after -- "
+                 "need --script PATH")
+    args.script_argv = rest
+    return args
+
+
 def main() -> None:
-    """Run the self-test. Exits 0 when the gate correctly rejects a bad figure,
-    so `check-figure` in a build verifies the checker itself is still working."""
+    """The `check-figure` command. With no arguments it runs the self-test and
+    exits 0 when the gate correctly rejects a bad figure, so a build can verify
+    the checker itself is still working."""
     import sys
+    args = _parse_args(sys.argv[1:])
     # Before the matplotlib import, not after: `--venues` prints a dict of
     # numbers and needs nothing installed to do it.
-    if "--venues" in sys.argv:
+    if args.venues:
         print("\nContent widths, in points. Pass one as venue= to audit().")
         print("Verify against `\\the\\textwidth` in your own document before "
               "trusting one for anything that matters.\n")
@@ -6791,7 +7164,7 @@ def main() -> None:
     # Same reason as `--venues`: reading a TOML file and listing the keys it may
     # set needs tomllib and nothing else. A project checking which file its build
     # picks up should not have to have matplotlib to find out.
-    if "--config" in sys.argv:
+    if args.config:
         found = find_config()
         if found is None:
             print("\nNo configuration file found at or above this directory.")
@@ -6825,6 +7198,22 @@ def main() -> None:
             "checks - each one reads geometry any library can report.") from None
 
     matplotlib.use("agg")
+    if args.script is not None:
+        script, venue = args.script, args.venue
+        found = find_config()
+        if found is not None:
+            load_config(found)
+            print(f"\nThresholds from {found}")
+        figures = figures_from_script(script, args.script_argv)
+        if not figures:
+            print(f"{script} built no figure, so nothing was audited",
+                  file=sys.stderr)
+            raise SystemExit(2)
+        passed = [report(fig, name, venue=venue,
+                         strict_accessibility=args.strict_accessibility)
+                  for name, fig in figures]
+        raise SystemExit(0 if all(passed) else 1)
+
     composed = report(self_test_figure(), "self-test (expected: FAIL)")
     if composed:
         raise SystemExit(
