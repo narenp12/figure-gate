@@ -436,20 +436,20 @@ _CONFIG_VENUE: str | None = None
 # typeset for a century.
 #
 # 5.0 is where two independent sources agree the floor actually is. LaTeX's own
-# table in `fontmath.ltx` maps every body size to a script and a scriptscript
-# size, and across the whole table, 5pt to 25pt, it never sets math type below
-# 5pt. Nature publishes the same number as its minimum for any text in a figure.
-# A first-level script at a 10pt base lands at 7.0pt, which is Nature's stated
-# *maximum* and entirely publishable; the deep nesting that produced 3.77pt is
-# not.
+# table in `fontmath.ltx` maps each body size it lists, 5pt to 25pt, to a
+# script and a scriptscript size, none below 5pt; an unlisted size takes 0.7
+# and 0.5 of the base. Nature publishes the same number as its minimum for any
+# text in a figure. A first-level script at a 10pt base lands at 7.0pt, which
+# is Nature's stated *maximum* and entirely publishable; the deep nesting that
+# produced 3.77pt is not.
 #
 # The divergence being caught is matplotlib's alone. LaTeX has exactly three
 # math sizes and `\scriptscriptstyle` is the default for every level below the
 # first, so nesting deeper than two reuses it and the type stops shrinking.
-# matplotlib keeps multiplying by 0.7 for `NUM_SIZE_LEVELS = 6` levels, down to
-# 0.118 of the base. That is why `usetex` figures are exempt: real LaTeX clamps,
-# so there is nothing to catch. Verified 2026-09-07; the quotes are in
-# `EXTERNAL_CLAIMS` in tests/test_prose_claims.py.
+# matplotlib keeps multiplying by 0.7 for `NUM_SIZE_LEVELS = 6` sizes, down to
+# 0.168 of the base. That is why `usetex` figures are exempt: real LaTeX clamps
+# the nesting, though at 7.5pt its scriptscript is 3.7pt. Verified 2026-09-07;
+# the quotes are in `EXTERNAL_CLAIMS` in tests/test_prose_claims.py.
 MATH_SCRIPT_FLOOR_PT = 5.0
 # Fraction of the content width below which `check_type_size` warns even when
 # every string clears the floor: a figure authored full width and placed in a
@@ -487,12 +487,11 @@ FURNITURE_FLOOR_PT = 0.5
 # How far a line panel's aspect may sit from banked before it is reported.
 # Banked is Talbot, Gerth & Hanrahan's (2011): the aspect that minimises the
 # arc length of the plotted strokes at constant area, which puts a single
-# straight line at 45 degrees, where Cleveland found slope discrimination most
-# accurate. This is the factor either side of that aspect at which the gate
-# says so, and it is one number rather than two because ten times too tall and
-# ten times too wide are the same misjudgement rotated. For one straight line
-# the factor is the reciprocal of its page slope, so 10 is a line at 84 degrees
-# or at 6.
+# straight line at 45 degrees, Cleveland's target. This is the factor either
+# side of that aspect at which the gate says so, and it is one number rather
+# than two because ten times too tall and ten times too wide are the same
+# misjudgement rotated. For one straight line the factor is the reciprocal of
+# its page slope, so 10 is a line at 84 degrees or at 6.
 #
 # Deliberately loose. Set when the gate read Cleveland's median slope instead:
 # the 14 series in `examples/` it read then spanned 0.19 to 2.95, so [0.25, 4]
@@ -578,7 +577,7 @@ VENUE_WIDTH_PT = {
     "nature": 518.74,              # double column, 183mm
     "nature-column": 252.28,       # single column, 89mm
     "article-letter": 345.0,       # \textwidth, article 10pt letterpaper
-    "article-a4": 418.25,          # \textwidth, article 10pt a4paper
+    "article-a4": 345.0,           # \textwidth, article 10pt a4paper, no geometry
     # TL2026, measured. amsart, siam and llncs are one-column classes, so their
     # \columnwidth is the same number and is not listed twice.
     "amsart": 360.0,               # \textwidth, amsart 2020/05/29 v2.20.6
@@ -3238,13 +3237,14 @@ def check_type_size(fig: Figure, r: Any, scale: float | None = None,
                    else f"no base under the {ceiling}pt maximum lifts the "
                    "script to the floor: cut the script, e.g. "
                    "`set_major_formatter(LogFormatter())` for log ticks, or "
-                   "set `text.usetex`, whose scripts stop at 5pt")
+                   "set `text.usetex` at a whole-point size, whose scripts "
+                   "stop at 5pt")
             bits.append(
                 f"mathtext script under {MATH_SCRIPT_FLOOR_PT}pt on page at "
                 f"scale {scale:.2f}: {sorted(set(scripts))[:4]}  [FIX] {fix}"
                 "  [WHY] matplotlib shrinks 0.7 per script level with no "
-                "floor. LaTeX stops at scriptscript and never sets math type "
-                "under 5pt")
+                "floor. LaTeX stops at scriptscript, and no size in its table "
+                "is under 5pt")
         return False, "; ".join(bits)
 
     # The advisory: lowercase x-height against the start of fluent reading.
@@ -5890,13 +5890,12 @@ def _banking_factor(ax: Axes) -> float | None:
 def check_banking(fig: Figure) -> tuple[bool | str, str]:
     """Whether a panel's aspect ratio lets the reader compare rates of change.
 
-    Banking to 45 degrees is Cleveland's: slope discrimination is most accurate
-    near 45 and falls away either side of it, so the aspect should put the
-    strokes there. The aspect that does it is Talbot, Gerth & Hanrahan's, the
-    one minimising the strokes' arc length at constant area; `_banking_factor`
-    says why that and not the median slope. A cycle that is plain in one aspect
-    ratio is invisible in another, and the wrong one is usually the one the
-    default produced.
+    Banking to 45 degrees is Cleveland's, a starting point and not an optimum:
+    `choosing-a-form.md` cites the later experiment. The aspect used here is
+    Talbot, Gerth & Hanrahan's, the one minimising the strokes' arc length at
+    constant area; `_banking_factor` says why that and not the median slope. A
+    cycle that is plain in one aspect ratio is invisible in another, and the
+    wrong one is usually the one the default produced.
 
     The failure is a resolution failure, and it is measurable. On a saw wave
     whose decay limbs alternate between two rates, one exactly twice the other:
@@ -5935,8 +5934,7 @@ def check_banking(fig: Figure) -> tuple[bool | str, str]:
     return "warn", ("; ".join(bad)
                     + "  [FIX] set the panel aspect, or the figure size, to the "
                       "ratio named above"
-                      "  [WHY] Cleveland banks to 45 degrees, where slope "
-                      "discrimination is most accurate; at this aspect two "
+                      "  [WHY] Cleveland banks to 45 degrees; at this aspect two "
                       "rates that differ by a factor of two can land under 2 "
                       "degrees apart")
 
@@ -6206,17 +6204,12 @@ def check_colormap(fig: Figure) -> tuple[bool | str, str]:
 def check_fonts(fig: Figure) -> tuple[bool | str, str]:
     """Two silent failures between the figure on screen and the file you submit.
 
-    *Type 3.* Matplotlib defaults `pdf.fonttype` and `ps.fonttype` to 3. IEEE
-    PDF eXpress requires embedded Type 1 or TrueType and does not accept Type 3,
-    so the upload is refused before a reviewer sees it. ACM and Elsevier check
-    embedding in production instead, which is the same problem surfacing after
-    acceptance rather than a milder one. Neither publishes a rule rejecting a
-    submission for it, and this docstring said they did until the prose audit
-    read the sources. Nothing warns you either way: the figure renders
-    identically, and the paper bounces at the latest and most expensive possible
-    moment. Type 42 embeds TrueType outlines instead. `figure.mplstyle` sets it;
-    this catches the project that did not copy the sheet, and the notebook that
-    called `rcParams.update` afterwards.
+    *Type 3.* Matplotlib defaults `pdf.fonttype` and `ps.fonttype` to 3, which
+    some venues do not accept; `style-guide.md` names two and quotes them.
+    Nothing warns you: the figure renders identically. Type 42 embeds TrueType
+    outlines instead. `figure.mplstyle` sets it; this catches the project that
+    did not copy the sheet, and the notebook that called `rcParams.update`
+    afterwards.
 
     *Silent substitution.* When none of the faces named in `font.<family>` is
     installed, matplotlib falls back to its own default and logs nothing at
@@ -6242,9 +6235,8 @@ def check_fonts(fig: Figure) -> tuple[bool | str, str]:
              if int(mpl.rcParams[k]) == 3]
     if type3:
         notes.append(f"{' and '.join(type3)} = 3 (Type 3)  [FIX] set "
-                     "pdf.fonttype and ps.fonttype to 42  [WHY] IEEE PDF "
-                     "eXpress refuses the upload, and ACM and Elsevier catch "
-                     "it in production")
+                     "pdf.fonttype and ps.fonttype to 42  [WHY] some venues do "
+                     "not accept Type 3 fonts, and nothing on screen shows it")
 
     family = mpl.rcParams["font.family"]
     families = ([family] if isinstance(family, str) else list(family)) or [
@@ -6286,8 +6278,8 @@ def describe(fig: Figure, text: str) -> Figure:
     """Attach a text description to a figure, for readers who cannot see it.
 
     Across 100,000 public Jupyter notebooks, 99.81% of programmatically
-    generated images shipped with no alt text at all, and the overwhelming
-    majority of them were matplotlib. Matplotlib has no field for this, so the
+    generated images shipped with no alt text at all, and matplotlib was the
+    charting library imported most. Matplotlib has no field for this, so the
     description is stashed on the figure and handed to `savefig`:
 
         describe(fig, "Validation loss against training epoch for three "

@@ -893,6 +893,18 @@ def _stone_nd(la, lb):
         _cielab(la), _cielab(lb), STONE_ND_THIRD_DEGREE)))
 
 
+def test_the_floors_against_szafirs_thinnest_line():
+    """`style-guide.md` states the two ratios, and the target size they leave
+    the fitted range by."""
+    line = (15.35 + 13.92 + 19.47) / 3
+    assert round(line, 1) == 16.2
+    assert round(cp.CVD_TARGET * 1.99 / line, 1) == 1.3
+    assert round(cp.NORMAL_FLOOR * 1.99 / line, 1) == 2.6
+    stroke = math.degrees(math.atan(25.4 / 72 / 400))
+    assert round(stroke, 2) == 0.05
+    assert round(0.333 / stroke, 1) == 6.6
+
+
 def test_the_size_model_at_2x_fails_two_shipped_pairs_under_simulation():
     """`style-guide.md`: inside the 2 ND(50) the size model was measured to,
     it fails two shipped-cycle pairs that CAM02-UCS passes over `CVD_TARGET`.

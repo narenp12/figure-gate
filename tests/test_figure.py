@@ -986,6 +986,8 @@ def test_matplotlib_still_shrinks_scripts_without_a_floor():
     from matplotlib import _mathtext
     assert _mathtext.SHRINK_FACTOR == 0.7
     assert _mathtext.NUM_SIZE_LEVELS >= 3
+    # `style-guide.md`: "down to a sixth of the base".
+    assert round(1 / 0.7 ** (_mathtext.NUM_SIZE_LEVELS - 1)) == 6
     sizes = [cf._script_min_pt(_labelled(lbl, 10)[1].xaxis.label)
              for lbl in (r"$x_i$", r"$x_{i_j}$", r"$x_{i_{j_k}}$")]
     plt.close("all")
@@ -8202,8 +8204,8 @@ def test_the_fonts_fix_names_the_action_and_the_reason_follows():
     plt.close(fig)
     detail = next(d for n, _, d in rows if n == "Fonts")
     fix = detail.split("  [FIX] ", 1)[1].split("  [WHY] ")[0]
-    assert "42" in fix and "eXpress" not in fix, detail
-    assert "eXpress" in detail.split("  [WHY] ", 1)[1], detail
+    assert "42" in fix and "venues" not in fix, detail
+    assert "venues" in detail.split("  [WHY] ", 1)[1], detail
 
 
 @pytest.mark.parametrize("text", [None, "Validation loss"])

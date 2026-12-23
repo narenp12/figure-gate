@@ -456,8 +456,9 @@ tinted page.
 **Dichromacy is not the worst case, so the separation row is swept over
 severity.** Colour vision deficiency includes anomalous trichromacy, meaning a
 cone whose peak sensitivity is shifted rather than one that is missing. It is
-the commoner form: of the 7.99% of European men with a red-green deficiency in
-Sharpe et al.'s Table 1.6, 5.71% are anomalous trichromats and 2.28% dichromats.
+the commoner form: of the 7.99% of men with a red-green deficiency in Sharpe et
+al.'s Table 1.6, which samples seven European countries and Iran, 5.71% are
+anomalous trichromats and 2.28% dichromats.
 Simulating only the endpoint would be sound if the endpoint were the hardest
 view.
 
@@ -542,10 +543,14 @@ than gated: no study maps any multiple of ND(50) onto identifying a series
 against its legend.
 
 **Why there is still no size-weighted gate.** A gate multiplying the floors by
-Stone et al.'s size ratio was built and thrown away. Publication line widths are
-far below the range the model was fitted over: a 1pt stroke is 0.05° at reading
-distance, two decades outside the data, and extrapolating the fit there produces
-a number nothing supports.
+Stone et al.'s size ratio was built and thrown away. A 1pt stroke is 0.05° at
+40cm, 6.6 times smaller than the smallest target the model was fitted to, so its
+ratio there is an extrapolation.
+
+Szafir (2017) measured lines at 0.05°. The CIELAB difference seen half the time
+was 15.35 on L\*, 13.92 on a\* and 19.47 on b\*, a mean of 16.2. Through the 1.99
+above, `CVD_TARGET` is 1.3 times that mean and `NORMAL_FLOOR` 2.6 times, against
+the 2 and 4 they are at a third of a degree.
 
 So the rule is a rule and not a gate. **A hairline is where a palette gets
 tested, so give thin strokes the widest-separated slots, and do not lean on a
@@ -645,8 +650,8 @@ one and illegible in the other.
 **The floor is 6pt, the minimum PNAS publishes.** PNAS requires
 numbers, letters and symbols no smaller than 6pt after reduction, which is the
 same requirement its guidelines also state as 2mm. Science publishes no text
-floor at all: it asks for a 6pt minimum on *symbols*, 0.5pt on line widths, and
-10pt bold part labels. Nature sets a 5pt minimum and a 7pt maximum for text in
+floor at all: it asks for a 6pt minimum on *symbols* and 0.5pt on line widths.
+Nature sets a 5pt minimum and a 7pt maximum for text in
 figures, so with a Nature venue text over 7pt fails
 (`VENUE_TYPE_CEILING_PT`). Its panel labels are the exception: 8pt bold,
 upright and lowercase (`VENUE_PANEL_LABEL_PT`).
@@ -680,15 +685,16 @@ a defect. LaTeX does it, as below.
 
 The floor for a script is 5pt, which is where two independent sources land. The
 LaTeX2e kernel's own table, in `fontmath.ltx`, maps every body size from 5pt to
-25pt to a script and a scriptscript size, and never sets math type below 5pt at
-any of them; Nature publishes 5pt as its minimum for any text in a figure.
+25pt that it lists to a script and a scriptscript size, none below 5pt. A size it
+does not list, such as 7.5pt, takes 0.7 and 0.5 of the base instead. Nature
+publishes 5pt as its minimum for any text in a figure.
 
 What that catches is matplotlib's alone. LaTeX has three math sizes and
 `\scriptscriptstyle` serves every level below the first, so nesting deeper than
 two stops shrinking. matplotlib, in `matplotlib._mathtext`, keeps multiplying by
-0.7 for six levels, down to a ninth of the base. Figures rendered through
-`usetex` are exempt for the same reason: real LaTeX clamps, so there is nothing
-to catch.
+0.7 for six sizes, down to a sixth of the base. Figures rendered through
+`usetex` are exempt from the row because LaTeX stops at the second level. At a
+size outside its table they can still print under 5pt: 7.5pt gives 3.7pt.
 
 The fix is to cut a level of nesting or raise the base size. `$x_{i_{j_{k}}}$`
 is nearly always better written as two symbols and a definition in the caption.
@@ -725,18 +731,18 @@ reduced size for line widths, and the axis rule, the ticks, the grid and any
 marker outline that carries the mark are measured against that rather than
 against the data floor.
 
-**Embed fonts as Type 42.** matplotlib defaults to Type 3. IEEE PDF eXpress
-takes embedded Type 1 or TrueType and does not accept Type 3, so the upload is
-refused before a reviewer sees it. ACM and Elsevier check embedding in
-production instead, which is the same problem surfacing after acceptance rather
-than a milder one. The figure renders identically either way, so nothing on screen
-tells you before the upload or the production check does. `figure.mplstyle` sets
+**Embed fonts as Type 42.** matplotlib defaults to Type 3, which some venues do
+not accept. GECCO 2026, an ACM conference, says "Type 3 fonts are NOT
+acceptable", and the submission site of IEEE's robotics society has a section on
+why they are "not acceptable". IEEE's PDF specification (4.01) is milder: use
+them "only when necessary". The figure renders identically either way, so nothing
+on screen tells you. `figure.mplstyle` sets
 `pdf.fonttype: 42` and `ps.fonttype: 42`.
 
 **Describe the figure.** Across 100,000 public notebooks, 99.81% of
 programmatically generated images shipped with no alt text (Potluri et al., in
-the references), and matplotlib was the charting library behind more of them
-than anything else.
+the references). matplotlib was the charting library those notebooks imported
+most.
 
 Call `describe(fig, ...)`, then
 `savefig(path, metadata=alt_metadata(fig, path))`, passing the path a second

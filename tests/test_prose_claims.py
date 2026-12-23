@@ -1475,13 +1475,38 @@ RETRACTED_CLAIMS = {
     },
     "ACM or Elsevier rejecting a submission for Type 3 fonts": {
         "pattern": r"(ACM|Elsevier)[^.]{0,80}reject[^.]{0,40}submission",
-        "instead": "IEEE PDF eXpress does not accept Type 3 and refuses the "
-                   "upload; ACM and Elsevier check embedding in production, "
-                   "so there it surfaces after acceptance",
+        "instead": "some venues do not accept Type 3; name the venue and "
+                   "quote it",
         "why": "neither publishes a rule rejecting a submission for Type 3. "
                "What the sources say is quoted in EXTERNAL_CLAIMS under "
                "'Type 3 fonts'",
         "retracted": "2026-07-29",
+    },
+    "IEEE PDF eXpress refusing a Type 3 upload": {
+        "pattern": r"PDF[\s\"]+eXpress[^.]{0,80}"
+                   r"(refuses|rejects|does not accept|fails the upload)",
+        "instead": "some venues do not accept Type 3; name the venue and "
+                   "quote it",
+        "why": "the rule quoted for it was not found on any IEEE page read, "
+               "and IEEE's PDF specification 4.01 says to use Type 3 'only "
+               "when necessary'",
+        "retracted": "2026-12-23",
+    },
+    "slope discrimination being most accurate at 45 degrees": {
+        "pattern": r"slope[\s\"#]+discrimination[\s\"#]+(is[\s\"#]+)?most"
+                   r"[\s\"#]+accurate",
+        "instead": "45 degrees is Cleveland's target, a starting point and "
+                   "not an optimum",
+        "why": "Talbot, Gerth & Hanrahan (2012) widened the experiment and "
+               "found that errors are not, in general, lowest near 45",
+        "retracted": "2026-12-23",
+    },
+    "position beating length as the case for a dot plot over a bar": {
+        "pattern": r"dot plot beats a bar because position beats length",
+        "instead": "the ordering does not rank a dot plot over a bar",
+        "why": "Cleveland & McGill (1984) take bars on one baseline to be "
+               "read mainly by position along a common scale",
+        "retracted": "2026-12-23",
     },
     "Science publishing a figure type-size range": {
         "pattern": r"Science[^.]{0,40}\d\s*[-–]\s*\d\s*(pt|point)",
@@ -1590,7 +1615,8 @@ def _retraction_corpus():
     tests = sorted(p for p in (ROOT / "tests").glob("*.py")
                    if p.name != pathlib.Path(__file__).name)
     return PROSE_DOCS + [pathlib.Path(inspect.getfile(module))
-                         for module in MODULES.values()] + tests
+                         for module in MODULES.values()] + [
+        SKILL / "assets" / "figure.mplstyle"] + tests
 
 
 def _retraction_text(path):
@@ -1914,7 +1940,7 @@ EXTERNAL_CLAIMS = {
     },
     "anomalous trichromacy the commoner form": {
         "document": "style-guide.md",
-        "anchor": "5.71% are anomalous trichromats and 2.28% dichromats",
+        "anchor": "seven European countries and Iran, 5.71% are anomalous trichromats and 2.28% dichromats",
         "source": "Sharpe, Stockman, Jägle & Nathans, in Gegenfurtner & "
                   "Sharpe (eds.), Color Vision: From Genes to Perception, "
                   "Cambridge University Press, 1999, pp. 3-52, Table 1.6",
@@ -1925,7 +1951,10 @@ EXTERNAL_CLAIMS = {
         "quote": "Gender No. Protan Deutan Anomaly Anopia Anomaly Anopia Male "
                  "45,989 1.08 1.01 4.63 1.27 Female 30,711 0.03 0.02 0.36 0.01 "
                  "Table 1.6: Incidences (in percent) for X-chromosome-linked "
-                 "color vision deficiencies in men and women.",
+                 "color vision deficiencies in men and women. The raw numbers "
+                 "were taken from populations in Norway, Switzerland, Germany, "
+                 "Great Britain, France, The Netherlands, Greece, and Iran "
+                 "(the chapter's citations left out).",
     },
     "SIAM line weight": {
         "document": "style-guide.md",
@@ -1985,7 +2014,7 @@ EXTERNAL_CLAIMS = {
     },
     "LaTeX math script sizes": {
         "document": "style-guide.md",
-        "anchor": "never sets math type below 5pt",
+        "anchor": "to a script and a scriptscript size, none below 5pt",
         "source": "LaTeX2e kernel, fontmath.ltx, the DeclareMathSizes table, "
                   "read at texmf-dist/tex/latex/base/fontmath.ltx; LaTeX2e "
                   "font selection guide on math styles",
@@ -2019,13 +2048,20 @@ EXTERNAL_CLAIMS = {
     },
     "Type 3 fonts": {
         "document": "style-guide.md",
-        "anchor": "does not accept Type 3",
-        "source": "IEEE PDF eXpress author requirements; ACM TAPS LaTeX best "
-                  "practices",
-        "no_doi": "two publishers' author-requirement pages, neither deposited",
-        "verified": "2026-07-29",
-        "quote": "Embedded Type 1 or TrueType fonts are required as subset "
-                 "fonts. Type 3 fonts (bitmaps) will not be accepted.",
+        "anchor": 'says "Type 3 fonts are NOT acceptable"',
+        "source": "GECCO 2026 paper submission instructions, "
+                  "gecco-2026.sigevo.org; IEEE Robotics and Automation "
+                  "Society conference support page, ras.papercept.net; IEEE "
+                  "PDF Specification for IEEE Xplore, version 4.01",
+        "no_doi": "two submission pages and a publisher's specification, none "
+                  "deposited",
+        "verified": "2026-12-23",
+        "quote": 'GECCO: "You MUST use Type 1/TrueType fonts for your '
+                 'submission. All fonts must be embedded. Type 3 fonts are NOT '
+                 'acceptable." RAS, a heading: "Why are Type 3 fonts not '
+                 'acceptable?" IEEE 4.01: "PostScript Type 3 fonts are '
+                 'generally not searchable. So it is best to use these fonts '
+                 'only when necessary."',
     },
     "alt text prevalence": {
         "document": "style-guide.md",
@@ -2082,13 +2118,17 @@ EXTERNAL_CLAIMS = {
     "size model tested range": {
         "document": "style-guide.md",
         "anchor": "Szafir (2017) tested steps up to 2 ND(50) and no further",
-        "source": "Szafir, IEEE TVCG 24(1), 392-401, 2017, section 4.1; "
+        "source": "Szafir, IEEE TVCG 24(1), 392-401, 2017, section 4.1 and "
+                  "Table 2; "
                   "read from danielleszafir.com/colordiff_vis2017.pdf",
         "doi": "10.1109/TVCG.2017.2744359",
-        "verified": "2026-10-20",
+        "verified": "2026-12-23",
         "quote": "used steps of 0.5ND(50,Size), 0.75ND(50,Size), "
                  "1ND(50,Size), 1.25ND(50,Size), 1.5ND(50,Size), or "
-                 "2ND(50,Size)",
+                 "2ND(50,Size) ... We tested color difference perception "
+                 "using six different line thicknesses, ranging from 0.05° "
+                 "(1 pixel) to 0.35° ... Table 2, ND(50) at 0.05°: L* 15.35, "
+                 "a* 13.92, b* 19.47",
     },
     "cvd severity matrices": {
         "document": "style-guide.md",
@@ -2168,11 +2208,26 @@ EXTERNAL_CLAIMS = {
         "anchor": "six ranks and not",
         "source": "Cleveland & McGill, JASA 79(387), 1984",
         "doi": "10.1080/01621459.1984.10478080",
-        "verified": "2026-07-29",
-        "quote": "The ordering is position along a common scale; position "
-                 "along non-aligned scales; length, direction, angle; area; "
-                 "volume, curvature; shading, colour saturation. Hue is not "
-                 "ranked.",
+        "verified": "2026-12-23",
+        "quote": "In this section we hypothesize an ordering of the 10 "
+                 "elementary perceptual tasks on the basis of the accuracy "
+                 "with which people can extract quantitative information by "
+                 "using them. ... On a grouped bar chart, unlike on a divided "
+                 "bar chart, all values can be extracted and compared by "
+                 "judging position along a common scale. ... the horizontal "
+                 "distance between the graphical elements being judged varied "
+                 "from 0 cm for Type 1 to 2.8 cm for Type 2 to 5.6 cm for "
+                 "Type 3; Figures 16 and 17 show that errors increased",
+    },
+    "slope errors away from 45 degrees": {
+        "document": "choosing-a-form.md",
+        "anchor": 'errors in comparing slopes "are not minimized around 45°"',
+        "source": "Talbot, Gerth & Hanrahan, IEEE TVCG 18(12), 2613-2620, "
+                  "2012, abstract",
+        "doi": "10.1109/TVCG.2012.196",
+        "verified": "2026-12-23",
+        "quote": "we find that, in general, slope ratio errors are not "
+                 "minimized around 45°.",
     },
     "banking to 45 degrees": {
         "document": "choosing-a-form.md",
@@ -2861,7 +2916,7 @@ def test_the_anomalous_share_is_the_sum_the_table_gives():
         float(v) for v in re.search(r"Male 45,989 ([\d.]+) ([\d.]+) ([\d.]+) "
                                     r"([\d.]+)", entry["quote"]).groups())
     text = " ".join(document(entry["document"]).read_text(encoding="utf-8").split())
-    stated = re.search(r"of the ([\d.]+)% of European men .*? ([\d.]+)% are "
+    stated = re.search(r"of the ([\d.]+)% of men with .*? ([\d.]+)% are "
                        r"anomalous trichromats and ([\d.]+)% dichromats", text)
     total, anomalous, dichromat = (float(v) for v in stated.groups())
     assert anomalous == pytest.approx(p_anomaly + d_anomaly)

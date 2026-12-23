@@ -148,7 +148,7 @@ To audit a figure from Python, import `audit` or `report`. See
 | acl | 455.24 | 6.32 | `\textwidth`, acl.sty (16cm) |
 | acl-column | 219.08 | 3.04 | `\columnwidth` (7.7cm) |
 | amsart | 360.00 | 5.00 | `\textwidth`, amsart 2020/05/29 v2.20.6 |
-| article-a4 | 418.25 | 5.81 | `\textwidth`, article 10pt a4paper |
+| article-a4 | 345.00 | 4.79 | `\textwidth`, article 10pt a4paper, no `geometry` |
 | article-letter | 345.00 | 4.79 | `\textwidth`, article 10pt letterpaper |
 | beamer-169 | 398.34 | 5.53 | `\textwidth`, beamer 2026/01/22 v3.77, aspectratio=169 |
 | beamer-43 | 307.29 | 4.27 | `\textwidth`, same class, default 128x96mm |

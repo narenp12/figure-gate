@@ -133,6 +133,14 @@ def test_the_venue_table_states_the_widths_the_dict_holds():
     assert cli_venue_table() == pytest.approx(dict(cf.VENUE_WIDTH_PT))
 
 
+@pytest.mark.parametrize("venue, paper_pt", [
+    ("article-letter", 8.5 * 72.27), ("article-a4", 210 / 25.4 * 72.27)])
+def test_an_article_row_is_the_width_the_class_sets(venue, paper_pt):
+    """size10.clo caps `\\textwidth` at 345pt, or the paper less 2in when that
+    is narrower. The a4 row held 418.25, which is what `geometry` sets."""
+    assert cf.VENUE_WIDTH_PT[venue] == min(345.0, paper_pt - 2 * 72.27)
+
+
 def test_the_venue_table_states_each_width_in_inches():
     """The second column, at the same two decimals `--venues` prints."""
     for venue, pt in cli_venue_table().items():

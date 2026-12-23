@@ -434,7 +434,7 @@ gridline that drops out costs the reader a reference, and a curve that drops out
 costs them the finding.
 
 **Embed fonts as Type 42.** matplotlib defaults `pdf.fonttype` to 3, which
-some publishers refuse at upload; `references/style-guide.md` names them.
+some venues do not accept; `references/style-guide.md` names two.
 `figure.mplstyle` sets it, and the Fonts row warns when it is not in effect. The
 figure renders identically either way, so nothing on screen shows it.
 

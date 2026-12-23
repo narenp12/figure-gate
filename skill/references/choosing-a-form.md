@@ -18,8 +18,9 @@ or inferential result it rests on, so you can argue with it on those terms.
 
 ## The ordering everything else follows
 
-Cleveland and McGill (1984) measured how accurately people read the same
-quantity encoded different ways. Their ordering, most accurate first, is six
+Cleveland and McGill (1984) hypothesized how accurately people read the same
+quantity encoded different ways, and tested part of it: position against length,
+and position against angle. Their ordering, most accurate first, is six
 ranks and not seven:
 
 1. Position along a common scale
@@ -35,10 +36,13 @@ carries identity, which is a different question from how accurately a magnitude
 can be read off it.
 
 Almost every rule below is a corollary of one instruction: **move the reader's
-judgement up the list.** A dot plot beats a bar because position beats length.
-Small multiples beat grouped bars because identical non-aligned scales beat
-comparing lengths across a gap. A pie loses because angle and area both rank
-below position.
+judgement up the list.** A stacked bar loses because its upper segments are read
+as lengths. A pie loses because angle and area both rank below position.
+
+The list does not rank a dot plot over a bar. The paper takes bars on one
+baseline, grouped bars included, to be read mainly by position along a common
+scale. A dot plot is still the safer form where zero is not meaningful, because
+its axis can start anywhere.
 
 Color saturation sits at the bottom, and hue is off the list. Color identifies
 series, and `check_palette.py` exists because that channel has to survive a
@@ -146,12 +150,14 @@ comparison is the point, make the comparison the thing on the axis.
 ## Small multiples over grouped bars
 
 Beyond about three series in three groups, a grouped bar chart asks the reader
-to compare lengths that are not adjacent and do not share a baseline position.
-That is rank 3 crossed with rank 2, done repeatedly.
+to compare bars that stand apart. They share a scale, but Cleveland and McGill
+found that errors grew as the gap between the two bars went from 0 to 2.8 to
+5.6cm.
 
 Faceting, also called trellising or conditioning (Wickham, 2010), splits the
-same comparison into panels on identical scales, which is rank 2 done once per
-panel.
+data into panels on identical scales and puts the bars being compared next to
+each other. Comparisons between panels are rank 2, so facet on the variable the
+reader compares least.
 
 Panels share their axis furniture: one tick column, one axis label.
 `check_figure.py` gates that separately as Axis redundancy.
@@ -256,8 +262,10 @@ unrelated hues.
 When the reader's job is to judge **rates of change**, the aspect ratio is a
 data choice rather than a layout choice. Cleveland's banking to 45 degrees, which
 chooses the height-to-width ratio so the typical line segment sits near 45
-degrees, is where slope discrimination is most accurate. A cycle that is obvious
-in one aspect ratio disappears in another.
+degrees, is a starting point and not an optimum: a wider experiment found that
+errors in comparing slopes "are not minimized around 45°" in general (Talbot,
+Gerth & Hanrahan, 2012). A cycle that is obvious in one aspect ratio disappears
+in another.
 
 **The failure is a resolution failure.** Take a saw wave whose decay limbs
 alternate between two rates, one exactly twice the other. At 2.4 x 5.2 inches the
@@ -330,6 +338,10 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Talbot, J., Gerth, J. & Hanrahan, P. (2011). Arc length-based aspect ratio
   selection. *IEEE Transactions on Visualization and Computer Graphics* 17(12),
   2276-2282. doi:10.1109/TVCG.2011.167. The criterion the gate banks by.
+- Talbot, J., Gerth, J. & Hanrahan, P. (2012). An empirical model of slope ratio
+  comparisons. *IEEE Transactions on Visualization and Computer Graphics*
+  18(12), 2613-2620. doi:10.1109/TVCG.2012.196. Slope-comparison errors are not,
+  in general, lowest near 45°.
 - Tonglet, J., Zimny, J., Tuytelaars, T. & Gurevych, I. (2026). Is this chart
   lying to me? Automating the detection of misleading visualizations. *ACL
   2026*. arXiv:2508.21675v3. doi:10.48550/arXiv.2508.21675. The Misviz linter

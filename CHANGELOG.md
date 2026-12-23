@@ -382,6 +382,17 @@ behind a threshold this project enforces.
 
 #### Fixed
 
+- `VENUE_WIDTH_PT["article-a4"]`: 418.25 is now 345.0.
+- `check_fonts`, `check_banking` and `check_type_size`: `[FIX]` and `[WHY]` text.
+- `figure.mplstyle`: the Type 3 comment.
+- `choosing-a-form.md`: the status of the Cleveland and McGill ordering, dot
+  plots against bars, grouped bars, and banking to 45 degrees. References: Talbot
+  et al. (2012).
+- `style-guide.md`: Sharpe et al.'s sample, the size model on thin lines, LaTeX's
+  script sizes, matplotlib's smallest script, Type 3 and the notebook count.
+  Science's part-label size is removed.
+- `EXTERNAL_CLAIMS`: one entry added, five corrected. `RETRACTED_CLAIMS`: three
+  entries added, and the sweep reads `figure.mplstyle`.
 - `check-figure` exits 2 on an argument it does not recognise, on `--venue` or
   `--` without `--script`, and on a bare script path. `--help` prints the
   options.
@@ -398,6 +409,20 @@ behind a threshold this project enforces.
   `docs/design.md`.
 
 ### Why it changed
+
+`article` 10pt on `a4paper` sets `\textwidth` to 345pt on TeX Live 2026, the same
+as on letter paper. The row's 418.25 is the width with the `geometry` package
+loaded. Type reported at 6.5pt printed at 5.4pt. A figure measured against the
+row may now fail `Type size` or `Line weight`. A document that loads `geometry`
+sets `CONTENT_WIDTH_PT` instead.
+
+The guides were read against their sources again. Cleveland and McGill (1984)
+"hypothesize" their ordering and read bars on one baseline by position, so it
+does not rank a dot plot over a bar. Talbot et al. (2012) found slope errors are
+not lowest near 45 degrees in general. The rule quoted for IEEE PDF eXpress was
+on no IEEE page read. Szafir (2017) measured lines at 0.05 degrees, where the
+guide said nothing supported a number. `fontmath.ltx` sets no floor for a size it
+does not list: LaTeX sets the second-level script of 7.5pt type at 3.7pt.
 
 Two cited papers had no recorded reading. Viénot et al. (1999), read in full,
 gives the matrices `CVD` holds; with the paper's gamut compression added,
