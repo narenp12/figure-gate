@@ -398,6 +398,16 @@ behind a threshold this project enforces.
   finite and above 0, or `placed_frac` is outside (0, 1].
 - `check_palette.check` raises ValueError on an empty palette, and the command
   exits 2. `Step uniformity` passes a ramp of one step.
+- `check_redundancy` fails a panel that hides its tick labels beside a panel on
+  other limits, within the new `SCALE_MATCH_TOL`. `gallery-encoding` shows the
+  y tick labels of (b) and (c). The snippet in `suggest_fixes.py` sets one set of limits before
+  `label_outer`.
+- `check_type_size`: the `[FIX]` under the floor names the size to set.
+- `check_text_readability`: casing under `FURNITURE_FLOOR_PT` on the page is not
+  read as the label's ground.
+- `check_text_readability` and `check_palette`: a failing value is printed rounded
+  away from its limit.
+- `check_form`: an axis that starts within float noise of zero starts at zero.
 - `check_identity_channel`: text passes the row only when it names the series, or
   when there are as many unmatched texts as unnamed series. The message says "by
   hue alone" only when no dash, marker, mark type or hatch differs.
@@ -451,6 +461,14 @@ at five times the smallest left `Mark ratio` failing on 139 of 400 random arrays
 because the ratio lands a few bits over 5. `scale=nan` passed `Type size`, and so
 did `placed_frac=48` for 0.48, at 530pt. `check_palette.py ""` printed `ALL CHECKS
 PASS`, so an unset shell variable passed a build.
+
+`label_outer` hides a scale without matching it. On panels at 1.10 and 2.09 it
+cleared `Axis redundancy` and left two curves of different size drawn alike.
+`gallery-encoding` had the same fault: the unnumbered gridlines of (b) and (c)
+sat at other heights than the numbered ones of (a).
+"Cut words" could not clear `Type size`, which reads size and not length. Casing
+of width 0 passed a label on black. `#777777` on white failed as "4.5:1 (text
+needs 4.5:1)". `set_ylim(0.1 + 0.2 - 0.3, 4)` failed `Form` at 5.6e-17.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it

@@ -849,11 +849,20 @@ def pair_separation(color_a: str, color_b: str) -> dict[str, float | str]:
             "tritan": tritan, "normal": normal}
 
 
+def _shown(x: float, limit: float, places: int = 1) -> str:
+    """`x` rounded for print, and down where rounding up would print a value
+    under `limit` as `limit`."""
+    s = f"{x:.{places}f}"
+    if x < limit <= float(s):
+        s = f"{math.floor(x * 10 ** places) / 10 ** places:.{places}f}"
+    return s
+
+
 def _cvd_detail(a: str, b: str, d: float, kind: str, at: str,
                 tritan: float, fix: bool = True) -> str:
     """The CVD row's detail. `check_figure` passes `fix=False` and writes its
     own [FIX]."""
-    return (f"worst {a} vs {b} dE {d:.1f} ({kind} at severity {at}) - "
+    return (f"worst {a} vs {b} dE {_shown(d, CVD_TARGET)} ({kind} at severity {at}) - "
             f"tritan {tritan:.1f}"
             + ("" if d >= CVD_TARGET or not fix
                else "  [FIX] label the series directly, or separate them "
@@ -862,7 +871,7 @@ def _cvd_detail(a: str, b: str, d: float, kind: str, at: str,
 
 def _normal_detail(a: str, b: str, d: float) -> str:
     """The normal-vision row's detail."""
-    return (f"worst {a} vs {b} dE {d:.1f}"
+    return (f"worst {a} vs {b} dE {_shown(d, NORMAL_FLOOR)}"
             + ("" if d >= NORMAL_FLOOR else
                "  [FIX] move one of the pair further away in lightness "
                "or hue"
@@ -921,7 +930,7 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         gaps = [abs(x - y) for x, y in zip(ls, ls[1:])]
         gap_ok = all(g >= ORDINAL_DL_MIN for g in gaps)
         rows.append(("Adjacent dL", gap_ok,
-                     (f"min gap {min(gaps):.3f} (floor {ORDINAL_DL_MIN})"
+                     (f"min gap {_shown(min(gaps), ORDINAL_DL_MIN, 3)} (floor {ORDINAL_DL_MIN})"
                       + ("" if gap_ok else "  [FIX] spread the steps further "
                          "apart in lightness, or use fewer steps"))
                      if gaps else "single step"))
@@ -929,7 +938,9 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         cr = contrast(light_end, surface)
         end_ok = cr >= ORDINAL_LIGHT_END_CONTRAST_MIN
         rows.append(("Light-end contrast", end_ok,
-                     f"{light_end} at {cr:.2f}:1 vs surface"
+                     f"{light_end} at "
+                     f"{_shown(cr, ORDINAL_LIGHT_END_CONTRAST_MIN, 2)}:1 "
+                     "vs surface"
                      + ("" if end_ok else "  [FIX] darken the lightest step to "
                         f"{ORDINAL_LIGHT_END_CONTRAST_MIN}:1 against the "
                         "surface")))
@@ -942,8 +953,10 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         # gate was aimed at (jet) is caught by "Lightness monotone".
         ratio = max(gaps) / min(gaps) if gaps and min(gaps) > 0 else float("inf")
         even = not gaps or ratio <= ORDINAL_STEP_RATIO_MAX
+        # Up where it fails, so a ratio over the maximum never prints as it.
+        shown = ratio if even or math.isinf(ratio) else math.ceil(ratio * 100) / 100
         rows.append(("Step uniformity", even,
-                     (f"largest/smallest dL {ratio:.2f}"
+                     (f"largest/smallest dL {shown:.2f}"
                       + ("" if even else "  [FIX] space the steps evenly in "
                          "lightness"))
                      if gaps else "single step"))
@@ -1014,7 +1027,8 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     # Advisory, not a gate: a sub-3:1 hue is legal, it just obligates a visible
     # direct label. Reporting it as FAIL while the run still passes reads as a
     # contradiction, so it carries its own status.
-    low = [(c, round(contrast(c, surface), 2)) for c in colors if contrast(c, surface) < CONTRAST_MIN]
+    low = [(c, float(_shown(contrast(c, surface), CONTRAST_MIN, 2)))
+           for c in colors if contrast(c, surface) < CONTRAST_MIN]
     rows.append(("Contrast vs surface", "warn" if low else True,
                  f"all >= {CONTRAST_MIN}:1" if not low
                  else f"under {CONTRAST_MIN}:1: {low}  [FIX] give each a "

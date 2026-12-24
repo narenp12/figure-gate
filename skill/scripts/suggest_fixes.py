@@ -76,8 +76,13 @@ REMEDIES = (
     Remedy(
         "Axis redundancy",
         "share the furniture between panels: sharex/sharey when the axes are "
-        "created, or label_outer on a figure that already exists",
-        "for ax in fig.axes:\n"
+        "created. On a figure that already exists, give the panels one set of "
+        "limits before label_outer, which hides a scale without matching it. "
+        "The snippet is for a row of panels; use xlim for a column",
+        "panels = fig.axes  # the panels the row names\n"
+        "lims = [v for ax in panels for v in ax.get_ylim()]\n"
+        "for ax in panels:\n"
+        "    ax.set_ylim(min(lims), max(lims))\n"
         "    ax.label_outer()",
     ),
     Remedy(

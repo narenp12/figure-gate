@@ -6745,6 +6745,64 @@ def test_banking_drops_a_constant_reference_line():
     assert status is True, detail
 
 
+def _borrowed_scale(second, prepare=lambda ax: None, column=False):
+    fig, (a, b) = plt.subplots(*((2, 1) if column else (1, 2)), figsize=(6, 4),
+                               constrained_layout=True)
+    for ax, lim in ((b, (0, 1)), (a, second)) if column else ((a, (0, 1)), (b, second)):
+        ax.plot([0, 1], [0.2, 0.8])
+        (ax.set_xlim if column else ax.set_ylim)(*lim)
+        (ax.set_ylabel if column else ax.set_xlabel)(f"own {lim}")
+    hides = a if column else b
+    hides.tick_params(**{"labelbottom" if column else "labelleft": False})
+    prepare(hides)
+    r, _ = cf._renderer(fig)
+    try:
+        return cf.check_redundancy(fig, r)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("column", [False, True])
+def test_hidden_tick_labels_have_to_match_the_neighbours_scale(column):
+    """A panel with no numbers is read on the numbers beside it."""
+    status, detail = _borrowed_scale((0, 2), column=column)
+    axis = "x" if column else "y"
+    assert status is False and f"hides its {axis} tick labels" in detail, detail
+    assert "one set of limits" in detail, detail
+    assert _borrowed_scale((0, 1), column=column)[0] is True
+    assert _borrowed_scale((0, 1.005), column=column)[0] is True
+
+
+@pytest.mark.parametrize("prepare", [
+    lambda ax: ax.set_yticks([]),
+    lambda ax: ax.tick_params(left=False),
+    lambda ax: ax.set_ylabel("Density (a.u.)"),
+    lambda ax: ax.tick_params(labelright=True),
+    lambda ax: ax.set_axis_off(),
+], ids=["no ticks", "no marks", "own title", "labels at right", "axis off"])
+def test_a_panel_that_borrows_no_scale_is_left_alone(prepare):
+    status, detail = _borrowed_scale((0, 2), prepare)
+    assert status is True, detail
+
+
+@pytest.mark.parametrize("own_axes", [False, True])
+def test_a_colorbar_does_not_lend_its_scale(own_axes):
+    """Drawn into the caller's axes it has no `<colorbar>` label. Read as a
+    panel, it failed three of matplotlib's `axes_grid1` examples."""
+    fig, (ax, cax) = plt.subplots(1, 2, figsize=(5, 3), constrained_layout=True)
+    im = ax.imshow([[0, 50], [70, 100]], aspect="auto")
+    ax.tick_params(labelleft=False)
+    if own_axes:
+        fig.colorbar(im, cax=cax)
+    else:
+        cax.remove()
+        fig.colorbar(im)
+    r, _ = cf._renderer(fig)
+    status, detail = cf.check_redundancy(fig, r)
+    plt.close(fig)
+    assert status is True, detail
+
+
 def test_autoscaled_panels_naming_one_quantity_are_still_redundant():
     """Keying on exact float limits stopped the label half firing on the
     commonest small multiple: two panels autoscaled a few hundredths apart."""
@@ -7506,6 +7564,68 @@ def test_casing_given_as_an_array_is_read_as_casing():
     status, detail = _row(fig, "Text readability")
     assert "gate raised" not in detail, detail
     assert status is True, detail
+
+
+@pytest.mark.parametrize("width, passes", [(0, False), (0.3, False), (2, True)])
+def test_casing_too_thin_to_print_is_not_read_as_a_ground(width, passes):
+    """A zero-width stroke draws nothing, and passed the label anyway."""
+    import numpy as np
+    from matplotlib import patheffects as pe
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.imshow(np.zeros((4, 4)), cmap="gray", vmin=0, vmax=1,
+              extent=(0, 1, 0, 1), aspect="auto")
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, "Cased label", fontsize=12, color="#333333", ha="center",
+            path_effects=[pe.withStroke(linewidth=width, foreground="white")])
+    status, detail = _row(fig, "Text readability")
+    assert status is passes, detail
+
+
+def test_a_stroke_with_no_width_draws_at_one_point():
+    from matplotlib import patheffects as pe
+    fig, ax = plt.subplots()
+    t = ax.text(0.5, 0.5, "a", path_effects=[pe.withStroke(foreground="white")])
+    plt.close(fig)
+    assert cf._halo(t) == ("white", 1.0)
+
+
+def test_a_failing_contrast_does_not_print_as_its_limit():
+    fig, ax = plt.subplots(figsize=(4, 3), facecolor="white")
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, "Near miss", fontsize=12, color="#777777", ha="center")
+    status, detail = _row(fig, "Text readability")
+    assert status is False and "at 4.4:1" in detail, detail
+
+
+@pytest.mark.parametrize("scale", [1.0, 0.74, 0.5])
+def test_the_type_floor_names_a_size_that_clears_it(scale):
+    """"Cut words" was the whole fix, and no number of words moves a size."""
+    import re
+    def row(size):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        ax.set_axis_off()
+        ax.text(0.5, 0.5, "Label", fontsize=size)
+        r, _ = cf._renderer(fig)
+        try:
+            return cf.check_type_size(fig, r, scale=scale)
+        finally:
+            plt.close(fig)
+    status, detail = row(4.0)
+    assert status is False, detail
+    advised = float(re.search(r"set text at ([\d.]+)pt or more", detail)[1])
+    assert row(advised)[0] is not False
+    assert row(advised - 0.2)[0] is False
+
+
+def test_float_noise_at_zero_is_not_a_cut_baseline():
+    fig, ax = plt.subplots()
+    ax.bar([0, 1, 2], [1, 2, 3])
+    verdicts = []
+    for low in (0.1 + 0.2 - 0.3, 0.01):
+        ax.set_ylim(low, 4)
+        verdicts.append(cf.check_form(fig)[0])
+    plt.close(fig)
+    assert verdicts == [True, False]
 
 
 def test_a_text_alpha_fades_its_casing_too():

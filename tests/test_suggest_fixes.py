@@ -128,6 +128,26 @@ def test_a_suggestion_with_code_actually_fixes_its_gate(remedy):
         plt.close(fig)
 
 
+def test_the_shared_axis_snippet_puts_the_panels_on_one_scale():
+    """`label_outer` alone cleared the row on +-1.10 beside +-2.09, with only
+    the left scale labelled."""
+    x = np.linspace(0, 10, 100)
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6, 2.5), constrained_layout=True)
+    a.plot(x, np.sin(x))
+    b.plot(x, 1.9 * np.sin(x))
+    for ax in (a, b):
+        ax.set_ylabel("Signal")
+    remedy = next(r for r in WITH_CODE if r.gate == "Axis redundancy")
+    try:
+        assert _run_gate(GATE_BY_NAME["Axis redundancy"], fig)[0] is False
+        exec(remedy.code, {"fig": fig, "plt": plt})
+        ok, detail = _run_gate(GATE_BY_NAME["Axis redundancy"], fig)
+        assert a.get_ylim() == b.get_ylim()
+    finally:
+        plt.close(fig)
+    assert ok is True, detail
+
+
 def test_the_mark_ratio_clip_clears_any_sizes_it_is_given():
     """`5 * min` over `min` lands a few ulp over 5, and the clip left the row
     failing on 139 of 400 random size arrays. A size of 0 draws nothing, and

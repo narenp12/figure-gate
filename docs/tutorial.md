@@ -89,7 +89,7 @@ Composition audit: loss
   [PASS] Mark ratio         nothing to check: fewer than two mark sizes
   [PASS] Overplotting       no scatter overplotting
   [PASS] Axis redundancy    axis furniture not duplicated
-  [FAIL] Type size          under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]  [FIX] cut words, do not shrink type
+  [FAIL] Type size          under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]  [FIX] set text at 6.0pt or more as authored; if it does not fit, cut words
   [PASS] Line weight        2 strokes, thinnest 1.50pt on page (floor 1.0)
   [PASS] Aspect (banking)   1 line panel, 3.5x from banked
   [PASS] Ink coverage       ink fraction: ax0 0.04 (typical 0.02-0.55)
@@ -121,7 +121,7 @@ Look at the row that failed:
 
 ```text
 [FAIL] Type size   under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]
-                   [FIX] cut words, do not shrink type
+                   [FIX] set text at 6.0pt or more as authored; if it does not fit, cut words
 ```
 
 Every detail string is built the same way. It names the measurement, the
@@ -219,7 +219,7 @@ Two rows that passed a moment ago now fail:
 
 ```text
   [FAIL] Type size    under 6.0pt on page at scale 0.44: [(4.2, 'baseline'), (4.2, 'tuned'), (4.4, '0.0'), (4.4, '0.2')]
-                      [FIX] cut words, do not shrink type
+                      [FIX] set text at 6.0pt or more as authored; if it does not fit, cut words
   [FAIL] Line weight  under 1.0pt on page at scale 0.44: ['baseline at 0.71pt', 'tuned at 0.71pt']
                       [FIX] set linewidth to at least 2.26 at this scale
                       [WHY] SIAM: lines thinner than one point break up or disappear in print

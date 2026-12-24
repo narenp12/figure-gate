@@ -621,6 +621,9 @@ def encoding():
                        interpolation="nearest", aspect="auto")
     a.set_title("(a) quantity: sequential", loc="left")
     a.set_xlabel(r"$\Re c$")
+    # Ticks set by hand, here and in (b) and (c): the automatic count follows the tick
+    # font, and `tests/test_style_context_invariance.py` audits under two.
+    a.set_xticks([-2, -1, 0])
     a.set_ylabel(r"$\Im c$")
     # A ramp without a scale is a picture of a quantity nobody can read back.
     # The neutral is NOT on this bar and cannot be: the bar is the range that
@@ -653,7 +656,8 @@ def encoding():
              interpolation="nearest", aspect="auto")
     b.set_title("(b) category: qualitative", loc="left")
     b.set_xlabel(r"$\Re z_0$")
-    b.tick_params(labelleft=False)
+    b.set_xticks([-1, 0, 1])
+    b.set_yticks([-1, 0, 1])
     # A legend and not a colorbar, and the difference IS the panel's argument:
     # a colorbar is a ruler, and three basins have nothing to be a ruler along.
     # The key names the roots because "orange" is not what the reader wants back.
@@ -677,7 +681,8 @@ def encoding():
                      interpolation="nearest", aspect="auto")
     c.set_title("(c) angle: cyclic", loc="left")
     c.set_xlabel(r"$\Re z$")
-    c.tick_params(labelleft=False)
+    c.set_xticks([-2, -1, 0, 1, 2])
+    c.set_yticks([-2, -1, 0, 1, 2])
     # Ticked at the wrap and at both ends, so the bar shows the reader that its
     # two ends are the same angle. A bar whose ends match is the visible claim
     # that the colormap closes the loop -- exactly what `cmap_kind` measures as

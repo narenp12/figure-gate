@@ -91,7 +91,7 @@ __all__ = [
     "BOLD_WEIGHT_MIN", "TYPE_FLOOR_PT", "XHEIGHT_FLOOR_PT", "TYPE_CEILING_PT", "MATH_SCRIPT_FLOOR_PT",
     "PLACED_FRAC_WARN", "LINE_FLOOR_PT", "FURNITURE_FLOOR_PT",
     "BANKING_SLOPE_MAX", "BANKING_MIN_POINTS",
-    "SHARE_SPAN_RATIO_MAX",
+    "SHARE_SPAN_RATIO_MAX", "SCALE_MATCH_TOL",
     "STYLE_SHEET", "STYLE_FOREIGN_DRIFT_FRAC", "STYLE_FOREIGN_KEYS_MIN", "CONTENT_WIDTH_PT", "VENUE_WIDTH_PT", "VENUE_TYPE_CEILING_PT",
     "VENUE_PANEL_LABEL_PT",
     "content_width_pt", "type_ceiling_pt", "x_height_fraction",
@@ -511,6 +511,10 @@ BANKING_MIN_POINTS = 8
 # it; 2.0 within that range is a judgement. At 2.0, 3 of 900 seeded
 # same-process small multiples join no pair, and none at 2.5.
 SHARE_SPAN_RATIO_MAX = 2.0
+# A panel that hides its tick labels is on its neighbour's scale when each limit
+# agrees within this fraction of the span: about a pixel in a 1.5in panel at 72
+# dpi. Wider than float noise, and under the 5% margin autoscaling adds.
+SCALE_MATCH_TOL = 0.01
 
 # SET THIS PER PROJECT if your sheet is not beside this file: the path to the
 # `figure.mplstyle` that `check_style_sheet` compares the live rcParams
@@ -1605,7 +1609,9 @@ def _halo(t: Any) -> tuple[Any, float]:
                 continue
             fg = gc.get("foreground")
             if fg is not None:
-                return fg, float(gc.get("linewidth", 0.0) or 0.0)
+                # A stroke that names no width draws at the graphics
+                # context's own, 1pt.
+                return fg, float(gc.get("linewidth", 1.0) or 0.0)
     return None, 0.0
 
 
@@ -1969,10 +1975,12 @@ def check_text_readability(fig: Figure, r: Any, canvas: Any = None,
 
         rgba = to_rgba(t.get_color(), t.get_alpha())
         fg, alpha = np.array(rgba[:3]) * 255.0, float(rgba[3])
-        halo_color, _ = _halo(t)
+        halo_color, halo_pt = _halo(t)
         # The foreground may be any colour spec, an array included, so the
-        # test is for presence and not truthiness.
-        cased = halo_color is not None
+        # test is for presence and not truthiness. A stroke under the width a
+        # gridline needs to print is not on the page to read against.
+        cased = (halo_color is not None
+                 and not _below_floor(halo_pt * scale, FURNITURE_FLOOR_PT))
         name = str(t.get_text())[:22]
 
         frac = _foreign_ink(block, furniture, TEXT_BLEND_TOL, mask)
@@ -1999,7 +2007,8 @@ def check_text_readability(fig: Figure, r: Any, canvas: Any = None,
             _, ratio = _worst_backdrop(block, fg, TEXT_BACKDROP_MIN_SHARE,
                                        mask, alpha)
         if ratio < floor:
-            faint.append(f"{name!r} at {ratio:.1f}:1 on its backdrop "
+            # Floored, so 4.48 cannot print as the 4.5 it misses.
+            faint.append(f"{name!r} at {_round_down(ratio):.1f}:1 on its backdrop "
                          f"(text needs {floor}:1)")
 
     skipped = (f"; {unjudged} polar radial labels not judged (matplotlib "
@@ -2986,8 +2995,67 @@ def _largest_sharable(axes: list[Any], axis: str) -> int:
     return best
 
 
+def _hidden_scales(fig: Figure) -> list[str]:
+    """Panels that hide their tick labels beside a panel on another scale.
+
+    A panel with tick marks and no numbers borrows its neighbour's, so the two
+    have to agree. Neighbours are read off the page: same top and bottom edge
+    for y, same left and right for x. Limits agree within `SCALE_MATCH_TOL`. A
+    colorbar is not a panel, including one drawn into axes of the caller's. A panel that keeps an axis title of its own, or
+    shows no tick marks, is not borrowing and is left alone.
+    """
+    import numpy as np
+
+    panels = [ax for ax in fig.axes
+              if ax.get_visible() and ax.axison and ax.name == "rectilinear"
+              and ax.get_label() != "<colorbar>"
+              and getattr(ax, "_colorbar", None) is None]
+    out = []
+    for axis, across, along in (("y", ("y0", "y1"), ("x0", "x1")),
+                                ("x", ("x0", "x1"), ("y0", "y1"))):
+        read = []
+        for ax in panels:
+            this = getattr(ax, f"{axis}axis")
+            lo, hi = getattr(ax, f"get_{axis}lim")()
+            ticks = [t for t, at in zip(this.get_major_ticks(),
+                                        this.get_majorticklocs())
+                     if min(lo, hi) <= at <= max(lo, hi)]
+            named = this.get_visible() and any(
+                label.get_visible() and label.get_text().strip()
+                for t in ticks for label in (t.label1, t.label2))
+            marked = this.get_visible() and any(
+                line.get_visible() and line.get_markersize() > 0
+                for t in ticks for line in (t.tick1line, t.tick2line))
+            read.append((ax, ax.get_position(), named, marked,
+                         getattr(ax, f"get_{axis}label")().strip(),
+                         getattr(ax, f"get_{axis}scale")(),
+                         this.get_transform().transform(
+                             np.array([lo, hi], dtype=float))))
+        for ax, box, named, marked, title, scale, lims in read:
+            if named or not marked:
+                continue
+            beside = [
+                (other, scale == s and abs(lims - v).max()
+                 <= SCALE_MATCH_TOL * abs(np.ptp(v)))
+                for other, b, n, _, name, s, v in read
+                if n and other is not ax and title in ("", name)
+                and all(abs(getattr(box, e) - getattr(b, e)) <= FRAME_TOL
+                        for e in across)
+                and (getattr(box, along[0]) >= getattr(b, along[1])
+                     or getattr(b, along[0]) >= getattr(box, along[1]))]
+            if beside and not any(agrees for _, agrees in beside):
+                out.append(
+                    f"ax{fig.axes.index(ax)} hides its {axis} tick labels but "
+                    f"is not on the {axis} scale of "
+                    f"ax{fig.axes.index(beside[0][0])}")
+    return out
+
+
 def check_redundancy(fig: Figure, r: Any) -> tuple[bool | str, str]:
     """Panels on the same scale should share their axis furniture.
+
+    The converse fails too: a panel that hides its tick labels is read on its
+    neighbour's scale, and has to be on it. See `_hidden_scales`.
 
     Same-row panels are compared on their y axis and same-column panels on
     their x axis. A repeated axis label, or a repeated run of tick labels on
@@ -3064,7 +3132,8 @@ def check_redundancy(fig: Figure, r: Any) -> tuple[bool | str, str]:
                 n - 1 for (_lim, _scale, _label, v), n in seen.items()
                 if v and n > 1)
 
-    ok = not dupes and not any(dup_ticks.values())
+    hidden = _hidden_scales(fig)
+    ok = not dupes and not any(dup_ticks.values()) and not hidden
     if ok:
         return True, "axis furniture not duplicated"
     # "column" for y and "row" for x: a repeated y axis is a column of numbers
@@ -3072,7 +3141,13 @@ def check_redundancy(fig: Figure, r: Any) -> tuple[bool | str, str]:
     bits = dupes + [f"repeated {axis} tick {shape} x{dup_ticks[axis]}"
                     for axis, shape in (("y", "column"), ("x", "row"))
                     if dup_ticks[axis]]
-    return False, "; ".join(bits) + "  [FIX] use sharex/sharey"
+    fixes = []
+    if bits:
+        fixes.append("use sharex/sharey")
+    if hidden:
+        fixes.append("give those panels one set of limits, or show the hidden "
+                     "tick labels")
+    return False, ("; ".join(bits + hidden) + "  [FIX] " + "; ".join(fixes))
 
 
 def _math_glyphs(t: Any) -> list | None:
@@ -3246,8 +3321,12 @@ def check_type_size(fig: Figure, r: Any, scale: float | None = None,
     if small or large or scripts:
         bits = []
         if small:
+            authored = _advise_at_least(floor, scale)
+            if _above_ceiling(authored * scale, ceiling):
+                authored = _advise_at_least(floor, scale, 2)
             bits.append(f"under {floor}pt on page at scale {scale:.2f}: "
-                        f"{small[:4]}  [FIX] cut words, do not shrink type")
+                        f"{small[:4]}  [FIX] set text at {authored}pt or more "
+                        "as authored; if it does not fit, cut words")
         if large:
             authored = _advise_at_most(ceiling, scale)
             fix = (f"set text at {authored}pt as authored, "
@@ -4858,7 +4937,11 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
             # construction and this gate has nothing to say about it.
             # Negative bars hang from zero too, so an axis that stops short of
             # zero from below cuts them the same way.
-            if (min(lim) > 0 or max(lim) < 0) and _scale_holds_zero(scaled):
+            # Within the tolerance a base is read with: `0.1 + 0.2 - 0.3` is
+            # 5.6e-17, and is zero on the page.
+            tol = abs(lim[1] - lim[0]) * FORM_BAR_BASELINE_TOL
+            if ((min(lim) > tol or max(lim) < -tol)
+                    and _scale_holds_zero(scaled)):
                 axis = "y" if vertical else "x"
                 edge = min(lim) if min(lim) > 0 else max(lim)
                 bad.append(

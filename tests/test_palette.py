@@ -917,6 +917,18 @@ def test_a_ramp_of_one_step_has_no_steps_to_be_uneven():
     assert detail == (True, "single step")
 
 
+def test_no_failing_value_prints_as_the_limit_it_misses():
+    """15 of 2,380 failing pairs printed dE 10.5 against a target of 10.5, and
+    8 of 2,003 printed 21.0 against 21."""
+    assert cp._shown(10.47, 10.5) == "10.4"
+    assert cp._shown(10.5, 10.5) == cp._shown(10.54, 10.5) == "10.5"
+    assert cp._shown(9.96, 10.5) == "10.0"
+    assert cp._shown(2.996, 3.0, 2) == "2.99"
+    a, b = "#000000", "#ffffff"
+    assert "dE 10.4 " in cp._cvd_detail(a, b, 10.47, "protan", "1.0", 9.0)
+    assert "dE 20.9 " in cp._normal_detail(a, b, 20.97)
+
+
 def test_the_floors_against_szafirs_thinnest_line():
     """`style-guide.md` states the two ratios, and the target size they leave
     the fitted range by."""
