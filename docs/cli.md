@@ -53,6 +53,7 @@ usage: check_palette.py [-h] [--surface SURFACE] [--pairs {adjacent,all}]
 |---|---|
 | 0 | Every row passed. Advisory `[WARN]` rows still exit 0. |
 | 1 | At least one row failed. |
+| 2 | No colours were given, or an argument was not recognised. |
 
 ```bash
 python check_palette.py "#E69F00,#56B4E9,#009E73" --pairs all

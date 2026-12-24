@@ -709,6 +709,23 @@ def _x_height_fraction_of(t: Any) -> float | None:
     return min(measured) if measured else None
 
 
+def _positive(name: str, value: float) -> float:
+    """`value`, or ValueError where no figure can be placed at it. NaN compares
+    False with every floor, so a gate given one passed whatever it measured."""
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError(f"{name} must be a finite number above 0, not {value!r}")
+    return value
+
+
+def _check_placed_frac(placed_frac: float) -> None:
+    """ValueError unless `placed_frac` is in (0, 1]."""
+    if _positive("placed_frac", placed_frac) > 1:
+        raise ValueError(
+            f"placed_frac is a fraction of the content width, not {placed_frac!r}. "
+            "Write 48% as 0.48. For a figure wider than the column, name the "
+            "wider venue= or pass scale=.")
+
+
 def page_scale(fig: Figure, placed_frac: float = 1.0,
                venue: str | None = None) -> float:
     """Scale from the authored figure to the one placed on the page.
@@ -735,8 +752,10 @@ def page_scale(fig: Figure, placed_frac: float = 1.0,
         authored.
 
     Raises:
-        ValueError: `placed_frac` is not 1.0 and no content width is set.
+        ValueError: `placed_frac` is not 1.0 and no content width is set, or
+            is not in (0, 1], or the content width is not a positive number.
     """
+    _check_placed_frac(placed_frac)
     width = content_width_pt(venue)
     if width is None:
         if placed_frac != 1.0:
@@ -748,7 +767,8 @@ def page_scale(fig: Figure, placed_frac: float = 1.0,
                 "venue=, set CONTENT_WIDTH_PT, or author at the placed width "
                 "and drop placed_frac.")
         return 1.0
-    return width * placed_frac / (fig.get_size_inches()[0] * 72)
+    return (_positive("the content width", width) * placed_frac
+            / (fig.get_size_inches()[0] * 72))
 
 
 # --- configuration -----------------------------------------------------------
@@ -2530,7 +2550,9 @@ def check_mark_ratio(fig: Figure) -> tuple[bool | str, str]:
     if worst is None:
         return True, NOTHING_TO_CHECK + "fewer than two mark sizes"
     ratio, lo, hi, gap = worst
-    if ratio <= MARK_RATIO_MAX:
+    # Relative slack: clipping at `5 * min` gives a ratio a few ulp over 5.
+    ok = ratio <= MARK_RATIO_MAX * (1 + 1e-6)
+    if ok:
         fix = ""
     elif gap > MARK_ORNAMENT_GAP:
         fix = f"  [FIX] cap at {MARK_RATIO_MAX}x"
@@ -2538,8 +2560,10 @@ def check_mark_ratio(fig: Figure) -> tuple[bool | str, str]:
         fix = ("  [FIX] the fix is the form, not the sizes - these are graded, "
                "so they are encoding something, and clipping the array flattens "
                "the values it encodes. Carry the quantity by position instead")
-    return (ratio <= MARK_RATIO_MAX,
-            f"largest/smallest mark area {ratio:.1f}x  "
+    # A failing ratio rounds up, so it never prints as the limit it is over.
+    shown = f"{ratio if ok else _round_up(ratio):.1f}"
+    return (ok,
+            f"largest/smallest mark area {shown}x  "
             f"(drawn area {lo:.0f} to {hi:.0f} pt^2)" + fix)
 
 
@@ -4597,7 +4621,8 @@ def _bar_rects(ax: Axes) -> list[Any]:
       `get_data_transform()` is not `ax.transData` and they never reach the
       rest of this. `test_a_shaded_span_is_not_a_bar` pins that.
     - unrotated, because a rotated rectangle has no baseline to stand on.
-    - visible.
+    - visible, with finite geometry. A bar for a missing value is NaN high,
+      draws nothing, and has no edge to compare.
 
     `ax.bar` puts its rectangles here too, so this reaches the container
     spelling and the hand-drawn one alike.
@@ -4607,6 +4632,8 @@ def _bar_rects(ax: Axes) -> list[Any]:
     return [p for p in ax.patches
             if type(p) is Rectangle
             and p.get_visible()
+            and all(math.isfinite(v) for v in (p.get_x(), p.get_y(),
+                                               p.get_width(), p.get_height()))
             and p.get_data_transform() is ax.transData
             and not abs(getattr(p, "get_angle", lambda: 0.0)() or 0.0) > 0.0]
 
@@ -6880,8 +6907,9 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
             authored dpi times the device pixel ratio; `_original_dpi` stays
             the authored one.
         scale: Placed size over authored size, overriding `page_scale`
-            outright.
+            outright. Raises ValueError unless finite and above 0.
         placed_frac: Fraction of the content width the figure is placed at.
+            Raises ValueError outside (0, 1].
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
         strict_accessibility: Fail a missing or short description, and add
@@ -6891,6 +6919,11 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
         `(ok, rows)`. `rows` are `(label, status, detail)`, one per gate, in
         report order; `ok` is False only when a row is a hard False.
     """
+    # Before the gates run: `_rows` catches what a gate raises and calls it a
+    # defect in the checker, and these are the caller's.
+    if scale is not None:
+        _positive("scale", scale)
+    _check_placed_frac(placed_frac)
     with _measuring(fig):
         rows = _rows(fig, scale, placed_frac, venue, context_axes,
                      strict_accessibility)

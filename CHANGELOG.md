@@ -390,6 +390,14 @@ behind a threshold this project enforces.
   `flagged`.
 - `check_form`: a cut baseline is read on every scale that can show zero, not on
   `linear` alone.
+- `check_form`: a bar with a NaN or infinite edge is skipped. It raised.
+- `check_mark_ratio`: a ratio within 1e-6 of `MARK_RATIO_MAX` passes, and a
+  failing one is printed rounded up. The snippet in `suggest_fixes.py` ignores
+  sizes of 0.
+- `audit`, `report`, `audit_json`, `page_scale`: ValueError when `scale` is not
+  finite and above 0, or `placed_frac` is outside (0, 1].
+- `check_palette.check` raises ValueError on an empty palette, and the command
+  exits 2. `Step uniformity` passes a ramp of one step.
 - `check_identity_channel`: text passes the row only when it names the series, or
   when there are as many unmatched texts as unnamed series. The message says "by
   hue alone" only when no dash, marker, mark type or hatch differs.
@@ -437,6 +445,12 @@ Bars cut at 10 passed `Form` on `symlog` and on a square-root `function` scale.
 One "n = 12" in the axes passed `Identity channel` for two unnamed lines. In the
 example figures and matplotlib's, every direct label repeats its series' `label=`,
 so a label in other words is still counted and reported as assumed.
+
+One missing category raised inside `Form`, which failed the build. Clipping sizes
+at five times the smallest left `Mark ratio` failing on 139 of 400 random arrays,
+because the ratio lands a few bits over 5. `scale=nan` passed `Type size`, and so
+did `placed_frac=48` for 0.48, at 530pt. `check_palette.py ""` printed `ALL CHECKS
+PASS`, so an unset shell variable passed a build.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it

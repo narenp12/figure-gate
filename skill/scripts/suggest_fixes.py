@@ -127,8 +127,8 @@ REMEDIES = (
         "for ax in fig.axes:\n"
         "    for c in ax.collections:\n"
         "        s = c.get_sizes()\n"
-        "        if len(s):\n"
-        "            c.set_sizes(s.clip(None, s.min() * 5.0))",
+        "        if (s > 0).any():\n"
+        "            c.set_sizes(s.clip(None, s[s > 0].min() * 5.0))",
     ),
     Remedy(
         "Mark ratio",

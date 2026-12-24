@@ -128,6 +128,27 @@ def test_a_suggestion_with_code_actually_fixes_its_gate(remedy):
         plt.close(fig)
 
 
+def test_the_mark_ratio_clip_clears_any_sizes_it_is_given():
+    """`5 * min` over `min` lands a few ulp over 5, and the clip left the row
+    failing on 139 of 400 random size arrays. A size of 0 draws nothing, and
+    clipped the whole collection to 0."""
+    clip = next(r for r in WITH_CODE if r.gate == "Mark ratio")
+    rng = np.random.default_rng(0)
+    fig, ax = plt.subplots()
+    try:
+        for trial in range(200):
+            s = rng.uniform(1, 500, 20)
+            s[0] = 0 if trial % 2 else s[0]
+            coll = ax.scatter(range(20), range(20), s=s)
+            exec(clip.code, {"fig": fig, "plt": plt})
+            ok, detail = cf.check_mark_ratio(fig)
+            assert ok is True, (trial, detail)
+            assert coll.get_sizes()[1:].min() == s[1:].min()
+            coll.remove()
+    finally:
+        plt.close(fig)
+
+
 def test_the_colormap_snippet_leaves_the_maps_the_row_did_not_name():
     fig, axes = plt.subplots(1, 3)
     data = np.random.default_rng(0).random((8, 8))

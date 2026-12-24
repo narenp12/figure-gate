@@ -900,7 +900,12 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         `(ok, rows)`. `rows` are `(name, status, detail)`, one per gate;
         `status` is True, False or "warn", and `ok` is False only when a
         row is a hard False.
+
+    Raises:
+        ValueError: `colors` is empty.
     """
+    if len(colors) == 0:
+        raise ValueError("no colors to check")
     lin = [hex_to_linear(c) for c in colors]
     lab = [linear_to_oklab(v) for v in lin]
     rows: list[tuple[str, bool | str, str]] = []
@@ -936,7 +941,7 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         # above plus this one measure directly. The rainbow failure mode the old
         # gate was aimed at (jet) is caught by "Lightness monotone".
         ratio = max(gaps) / min(gaps) if gaps and min(gaps) > 0 else float("inf")
-        even = ratio <= ORDINAL_STEP_RATIO_MAX
+        even = not gaps or ratio <= ORDINAL_STEP_RATIO_MAX
         rows.append(("Step uniformity", even,
                      (f"largest/smallest dL {ratio:.2f}"
                       + ("" if even else "  [FIX] space the steps evenly in "
@@ -1107,6 +1112,8 @@ def main() -> None:
     a = ap.parse_args()
 
     colors = [c.strip() for c in a.colors.split(",") if c.strip()]
+    if not colors:
+        ap.error("no colors given")
     ink_set = frozenset(c.strip() for c in a.ink.split(",") if c.strip())
 
     if a.json:

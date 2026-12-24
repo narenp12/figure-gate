@@ -893,6 +893,30 @@ def _stone_nd(la, lb):
         _cielab(la), _cielab(lb), STONE_ND_THIRD_DEGREE)))
 
 
+@pytest.mark.parametrize("ordinal", [False, True])
+def test_an_empty_palette_is_an_error(ordinal):
+    """`check([])` passed, and `--ordinal` raised from inside `max`."""
+    with pytest.raises(ValueError, match="no colors"):
+        cp.check([], ordinal=ordinal)
+
+
+@pytest.mark.parametrize("args", [[""], [" , "], ["", "--ordinal"], ["", "--json"]])
+def test_the_cli_exits_2_when_it_is_given_no_colors(args):
+    """An unset shell variable reached the CLI as "" and the build passed."""
+    import subprocess
+    import sys
+    run = subprocess.run([sys.executable, cp.__file__, *args],
+                         capture_output=True, text=True)
+    assert run.returncode == 2, run.stdout
+    assert "no colors given" in run.stderr
+
+
+def test_a_ramp_of_one_step_has_no_steps_to_be_uneven():
+    ok, rows = cp.check(["#44bf70"], ordinal=True)
+    detail = {name: (status, d) for name, status, d in rows}["Step uniformity"]
+    assert detail == (True, "single step")
+
+
 def test_the_floors_against_szafirs_thinnest_line():
     """`style-guide.md` states the two ratios, and the target size they leave
     the fitted range by."""

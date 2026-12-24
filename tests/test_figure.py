@@ -704,6 +704,17 @@ def test_mark_ratio_still_judges_a_size_encoded_scatter():
     assert ok is False, detail
 
 
+def test_mark_ratio_never_prints_a_failure_as_its_limit():
+    fig, ax = plt.subplots()
+    marks = ax.scatter([0, 1], [0, 1], s=[10, 50.1])
+    failed, detail = cf.check_mark_ratio(fig)
+    marks.set_sizes([10, 50])
+    at_limit, _ = cf.check_mark_ratio(fig)
+    plt.close(fig)
+    assert failed is False and "area 5.1x" in detail, detail
+    assert at_limit is True
+
+
 def test_mark_ratio_tells_an_ornament_from_an_encoding_in_its_advice():
     """The verdict is the same for both; the advice must not be. Capping the
     range is right for one mark stuck on top of a plot and destroys a graded
@@ -1824,6 +1835,28 @@ def test_a_stacked_bar_chart_on_a_cut_axis_still_fails():
     finally:
         plt.close(fig)
     assert ok is True, detail
+
+
+@pytest.mark.parametrize("draw", [
+    lambda ax, np: ax.bar([0, 1, 2], [20, np.nan, 25]),
+    lambda ax, np: ax.bar([0, 1, 2], [20, np.inf, 25]),
+    lambda ax, np: ax.bar([0, 1, 2], [20, 22, 25], bottom=[0, np.nan, 0]),
+    lambda ax, np: ax.bar([0, 1, 2], np.ma.masked_values([20, -1, 25], -1)),
+    lambda ax, np: ax.bar([0, 1, 2], [np.nan] * 3),
+], ids=["nan", "inf", "nan bottom", "masked", "all nan"])
+def test_a_missing_bar_does_not_stop_the_others_being_read(draw):
+    """Rounding a NaN base raised, and one missing category failed the build."""
+    import numpy as np
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    draw(ax, np)
+    verdicts = []
+    for low in (10, 0):
+        ax.set_ylim(low, 30)
+        verdicts.append(cf.check_form(fig)[0])
+    _, rows = cf.audit(fig)
+    plt.close(fig)
+    assert verdicts == [False, True]
+    assert not [r for r in rows if cf.GATE_RAISED in r[2]]
 
 
 @pytest.mark.parametrize("by_hand", [False, True])
@@ -4115,6 +4148,32 @@ def test_venue_cannot_be_passed_positionally():
         cf.audit(fig, None, 1.0, "neurips")
     assert gates(cf.audit(fig, venue="neurips")[1])["Type size"] is False
     plt.close(fig)
+
+
+@pytest.mark.parametrize("kw, says", [
+    ({"scale": float("nan")}, "scale must be"),
+    ({"scale": float("inf")}, "scale must be"),
+    ({"scale": 0}, "scale must be"),
+    ({"scale": -1.0}, "scale must be"),
+    ({"placed_frac": 48, "venue": "neurips"}, "Write 48% as 0.48"),
+    ({"placed_frac": 0, "venue": "neurips"}, "placed_frac must be"),
+    ({"placed_frac": float("nan"), "venue": "neurips"}, "placed_frac must be"),
+])
+def test_a_scale_no_figure_can_have_is_the_callers_error(kw, says):
+    """NaN passed Type size with "smallest nanpt", and 48 for 0.48 passed it at
+    530pt. Raised from inside a gate it would read as a defect in the checker."""
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    try:
+        for call in (cf.audit, cf.audit_json, cf.report):
+            with pytest.raises(ValueError, match=says):
+                call(fig, **kw)
+        if "scale" not in kw:
+            with pytest.raises(ValueError, match=says):
+                cf.page_scale(fig, **kw)
+        assert cf.audit(fig, placed_frac=1.0, venue="neurips")
+    finally:
+        plt.close(fig)
 
 
 def test_scale_and_placed_frac_stay_positional():
