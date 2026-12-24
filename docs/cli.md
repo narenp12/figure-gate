@@ -152,20 +152,20 @@ To audit a figure from Python, import `audit` or `report`. See
 | article-a4 | 345.00 | 4.79 | `\textwidth`, article 10pt a4paper, no `geometry` |
 | article-letter | 345.00 | 4.79 | `\textwidth`, article 10pt letterpaper |
 | beamer-169 | 398.34 | 5.53 | `\textwidth`, beamer 2026/01/22 v3.77, aspectratio=169 |
-| beamer-43 | 307.29 | 4.27 | `\textwidth`, same class, default 128x96mm |
+| beamer-43 | 307.29 | 4.26 | `\textwidth`, same class, default 128x96mm |
 | elsarticle | 522.00 | 7.25 | `\textwidth`, elsarticle 2026/01/09 3.5, 5p option |
 | elsarticle-column | 252.00 | 3.50 | `\columnwidth`, same run |
 | iclr | 397.48 | 5.52 | `\textwidth`, iclr*_conference.sty |
-| icml | 487.82 | 6.78 | `\textwidth`, icml*.sty (two-column page) |
+| icml | 487.82 | 6.77 | `\textwidth`, icml*.sty (two-column page) |
 | icml-column | 234.88 | 3.26 | `\columnwidth` |
-| ieee | 516.00 | 7.17 | `\textwidth`, IEEEtran |
+| ieee | 516.00 | 7.16 | `\textwidth`, IEEEtran |
 | ieee-column | 252.00 | 3.50 | `\columnwidth`, IEEEtran |
 | llncs | 347.12 | 4.82 | `\textwidth`, llncs 2025/02/25 v2.26 |
 | nature | 518.74 | 7.20 | double column, 183mm |
 | nature-column | 252.28 | 3.50 | single column, 89mm |
 | neurips | 397.48 | 5.52 | `\textwidth`, neurips_*.sty (5.5in) |
 | revtex | 510.00 | 7.08 | `\textwidth`, revtex4-2 2022/06/05 4.2f, reprint option |
-| revtex-column | 246.00 | 3.42 | `\columnwidth`, same run |
+| revtex-column | 246.00 | 3.41 | `\columnwidth`, same run |
 | siam | 370.38 | 5.14 | `\textwidth`, siamart220329 2022/03/29 v1.4.4 |
 
 No row is a poster or a thesis. Neither has one class that fixes the width a
@@ -174,7 +174,11 @@ template or a poster's column layout sets its own. Read `\the\columnwidth` in
 your document and set `CONTENT_WIDTH_PT`.
 
 The widths are TeX points, 72.27 to the inch. The inch column divides by 72, as
-`page_scale` does, so it reads 0.4% wide: neurips's 5.5in is 5.52 here.
+`page_scale` does, so it reads 0.4% wide: neurips's 5.5in is 5.52 here. It is
+rounded down, so a 1pt line authored at that width prints at 1pt or more. For
+the exact width pass `content_width_pt(venue) / 72` to `figsize`. Use that at
+Nature, which also sets a maximum: 7pt type authored at 3.50in for its single
+column lands at 7.01pt and fails.
 
 !!! warning "Verify before trusting"
 

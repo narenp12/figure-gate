@@ -1549,13 +1549,16 @@ def test_form_catches_a_3d_axes():
 
 def test_form_catches_a_truncated_bar_baseline():
     """Bar length encodes the value, so a cut baseline misstates every ratio on
-    the chart. The fix is the form, not the axis."""
+    the chart. The row names the axis first: starting it at zero clears it."""
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
     ax.bar([1, 2, 3], [101, 103, 108])
     ax.set_ylim(100, 110)
     ok, rows = cf.audit(fig)
-    plt.close(fig)
     assert gates(rows)["Form"] is False
+    assert "[FIX] start the axis at zero" in cf.check_form(fig)[1]
+    ax.set_ylim(0, 110)
+    assert cf.check_form(fig)[0] is True
+    plt.close(fig)
 
 
 def test_an_honest_bar_chart_keeps_its_baseline_and_passes():
@@ -8628,6 +8631,23 @@ def test_contrast_stack_reads_every_spelling_of_graded_fills_alike():
         plt.close(fig)
     assert len(verdicts) == 1, verdicts
     assert next(iter(verdicts))[0] is True, verdicts
+
+
+@pytest.mark.parametrize("bands", [(0.2, 0.4), (0.2, 0.3, 0.4)])
+def test_two_interval_bands_are_one_level_as_three_are(bands):
+    """A median line, a shaded span and two bands failed at four levels.
+    Adding a third band made the figure pass."""
+    import numpy as np
+    x = np.linspace(0, 1, 20)
+    fig, ax = plt.subplots()
+    ax.plot(x, x, color="#0072B2")
+    ax.axvspan(0.6, 0.8, color="#777570", alpha=0.15)
+    for k, a in enumerate(bands):
+        ax.fill_between(x, x - 0.3 + 0.1 * k, x + 0.3 - 0.1 * k,
+                        color="#0072B2", alpha=a, linewidth=0)
+    status, detail = cf.check_contrast_stack(fig)
+    plt.close(fig)
+    assert status is True, detail
 
 
 def test_contrast_stack_keeps_a_line_at_a_graded_bar_alpha():

@@ -417,6 +417,11 @@ behind a threshold this project enforces.
 - `check_palette`: the CVD and contrast fixes say that a direct label does not
   clear the row.
 - `style-guide.md` lists Brettel, Viénot & Mollon (1997).
+- `ALPHA_RAMP_MIN_STEPS` is 2, not 3.
+- `check_form`: the `[FIX]` for a cut baseline is to start the axis at zero.
+- `check_mark_contrast`: a line is offered a darker hue only, and an outline is
+  given its minimum width.
+- `--venues` and `docs/cli.md` round widths in inches down.
 - `check_identity_channel`: text passes the row only when it names the series, or
   when there are as many unmatched texts as unnamed series. The message says "by
   hue alone" only when no dash, marker, mark type or hatch differs.
@@ -483,6 +488,16 @@ Two zeros in a curve on a log axis made `Banking` ask for a panel 368x wider,
 where NaN in their place gave 1.6x. One repeated x dropped a line that needed
 40x. `Contour dash` called an author's own dashes automatic, and its fix removed
 them.
+
+A 50% and a 95% interval counted as two alpha levels, and three intervals as
+one. An orange line outlined in black still failed `Mark contrast`, whose fix
+was the outline. A 1pt line authored at the printed width printed at 0.99pt at
+`icml`.
+
+Some reasons were wrong where the rules stand. A seventh hue can clear the
+floors. Tritan was left ungated because the project's palette would miss, and
+that palette was also evidence for the floors. One 4x rule was preferred to
+another for being less of an extrapolation. The 6pt floor comes from print.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it

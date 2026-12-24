@@ -148,4 +148,24 @@ def test_the_venue_table_states_each_width_in_inches():
             [c.strip() for c in line.strip().strip("|").split("|")]
             for line in CLI_TEXT.splitlines()
             if line.startswith(f"| {venue} |"))
-        assert float(cells[2]) == round(pt / 72, 2), venue
+        assert float(cells[2]) == cf._round_down(pt / 72, 2), venue
+
+
+@pytest.mark.parametrize("venue", sorted(cf.VENUE_WIDTH_PT))
+def test_the_printed_width_does_not_shrink_a_one_point_line(venue):
+    """`icml` at 6.78in, rounded to nearest, printed a 1pt line at 0.99pt."""
+    row = re.search(rf"^\| {venue} \| [\d.]+ \| ([\d.]+) \|", CLI_TEXT, re.M)
+    fig = plt.figure(figsize=(float(row[1]), 3))
+    scale = cf.page_scale(fig, venue=venue)
+    plt.close(fig)
+    assert not cf._below_floor(1.0 * scale, cf.LINE_FLOOR_PT)
+
+
+def test_the_venues_flag_prints_the_widths_the_table_does():
+    out = subprocess.run([sys.executable, str(SCRIPTS / "check_figure.py"),
+                          "--venues"], capture_output=True, text=True,
+                         check=True).stdout
+    printed = dict(re.findall(r"^  ([\w-]+) +[\d.]+ pt +\(([\d.]+) in\)", out, re.M))
+    assert printed == dict(re.findall(
+        r"^\| ([\w-]+) \| [\d.]+ \| ([\d.]+) \|", CLI_TEXT, re.M))
+    assert len(printed) == len(cf.VENUE_WIDTH_PT)

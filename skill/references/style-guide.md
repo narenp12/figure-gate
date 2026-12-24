@@ -224,7 +224,10 @@ reports, adjacent normal-vision ΔE 31.5, all-pairs ΔE 12.8/21.6.
 
 **Take slots in order.** One series takes orange. Three take orange, sky blue,
 and bluish green. Never cherry-pick by meaning. There is one limit rather than
-two: the first six slots clear all-pairs, and there is no seventh hue.
+two: the first six slots clear all-pairs, and six is what the published set
+leaves once black and yellow are held out. The limit is chosen, not measured.
+`#90183c` clears both separation floors against all six, and whether readers can
+use seven hues was not tested here.
 
 The all-pairs limit has been wrong twice, in both directions. It was written as
 four for a long time and nobody had run it. Measured, it became five, because
@@ -452,8 +455,10 @@ The gates are lightness band, chroma floor, CVD separation ≥ 10.5,
 normal-vision ≥ 21, and contrast ≥ 3:1. Separations are CAM02-UCS ΔE. CVD gating
 covers protanopia and deuteranopia, the red-green forms, which reach about 8% of
 European men and 4-6.5% of Chinese and Japanese men (Birch, in the references).
-Tritan is reported but not gated, because a gate at the same floor would fail
-Okabe-Ito's own orange against reddish purple, at 10.1. Surface defaults to white, and `--surface` sets a
+Tritan is reported but not gated, because its simulation is the less tested one.
+Brettel et al. (1997) had no tritanopic subject, and DaltonLens notes that
+Machado's model does not work well for tritanopia. At the same floor, orange
+against reddish purple would miss, at 10.1. Surface defaults to white, and `--surface` sets a
 tinted page.
 
 **Dichromacy is not the worst case, so the separation row is swept over
@@ -519,10 +524,11 @@ is true, and it is a coincidence: it computed them through a whole-cube ratio
 against a metric that had no calibration.
 
 **What is evidence for them.** The floors were derived without reference to any
-palette. Run against the published Okabe-Ito eight-colour set, `CVD_TARGET`
-clears all 28 pairs and `NORMAL_FLOOR` misses exactly one: orange `#E69F00`
-against yellow `#F0E442`, at 20.75. Yellow is one of the two colours the shipped
-cycle already drops. The result is pinned in
+palette. The six shipped slots lie in the gamut the bridge was measured over, and
+clear both floors on all 15 pairs. The other 13 pairs of the published
+eight-colour set include black or yellow, which lie outside it. They clear
+`CVD_TARGET`, and one misses `NORMAL_FLOOR`: orange `#E69F00` against yellow
+`#F0E442`, at 20.75. The result is pinned in
 `test_okabe_ito_yellow_beside_its_orange_misses_the_normal_vision_floor`.
 
 That agreement depends on the metric. In Stone et al.'s own per-axis model at
@@ -533,10 +539,12 @@ CAM02-UCS bridge is a median, not a per-pair conversion, and it is what passes
 them. The Okabe-Ito result supports the floors' scale, not their placement to
 within a pair.
 
-The gate stays in CAM02-UCS anyway, because the 4× that fails those pairs is an
-extrapolation. Szafir (2017) tested steps up to 2 ND(50) and no further, and the model is linear through zero, so 2 ND(50) is
-already its predicted 100% detection. Inside that range the model disagrees with
-the gate twice on the shipped cycle under simulation. Bluish green `#009E73`
+The gate stays in CAM02-UCS anyway. Both 4× rules are judgements, and both go
+past the evidence: Szafir (2017) tested steps up to 2 ND(50) and no further, and
+the model is linear through zero, so 2 ND(50) is already its predicted 100%
+detection. CAM02-UCS is preferred because it was fitted to large colour
+differences as well as small ones. At 2 ND(50) the model disagrees with the gate
+twice on the shipped cycle under simulation. Bluish green `#009E73`
 against reddish purple `#CC79A7` reads 1.54 ND(50) under Machado deuteranopia
 and 1.66 under Viénot; blue `#0072B2` against the same purple reads 1.94 under
 Machado protanopia and 2.10 under Viénot. CAM02-UCS puts them at 14.76 and
@@ -650,7 +658,9 @@ The scale is per figure because the shrink differs. A 14in figure on a 750pt
 slide shrinks to 0.74x, an 8.6in one is 1.21x, and the same 10pt label is fine in
 one and illegible in the other.
 
-**The floor is 6pt, the minimum PNAS publishes.** PNAS requires
+**The floor is 6pt, the minimum PNAS publishes, and it is for print.** A slide is
+read from the back of a room, so raise `TYPE_FLOOR_PT` there. This guide has no
+measured number for slides. PNAS requires
 numbers, letters and symbols no smaller than 6pt after reduction, which is the
 same requirement its guidelines also state as 2mm. Science publishes no text
 floor at all: it asks for a 6pt minimum on *symbols* and 0.5pt on line widths.

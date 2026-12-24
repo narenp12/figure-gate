@@ -235,3 +235,18 @@ def test_the_page_states_how_many_example_figures_fail(monkeypatch):
     assert all(s["Alt text"] == "True" for s in status)
     failing = sum(s["Mark contrast"] == "False" for s in status)
     assert (failing, len(figures)) == tuple(map(int, said.groups()))
+
+
+@pytest.mark.parametrize("kind", ["line", "bar"])
+def test_the_contrast_fix_offers_an_outline_only_where_one_is_read(kind):
+    """An outlined line still failed: a path effect is not an edge."""
+    fig, ax = plt.subplots()
+    if kind == "line":
+        ax.plot([0, 1], [0, 1], color="#E69F00")
+    else:
+        ax.bar([0, 1], [1, 2], color="#E69F00")
+    status, detail = cf.check_mark_contrast(fig)
+    plt.close(fig)
+    assert status is False and "use a darker hue" in detail
+    assert ("outline" in detail) is (kind == "bar"), detail
+    assert ("edge of 0.5pt or more" in detail) is (kind == "bar"), detail

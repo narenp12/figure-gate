@@ -241,10 +241,10 @@ DRAW_RC_ATTR = "_figure_gate_metric_rc"
 MARK_RATIO_MAX = 5.0        # area ratio of largest to smallest data mark
 # Distinct non-opaque alphas on artists of one colour, at or above which the run
 # reads as a graded family drawn once rather than as that many separate
-# decisions. Three, for the same reason `RAMP_MIN_STEPS` is three: two values
-# are a pair and fit inside `ALPHA_LEVELS_MAX` regardless, so collapsing them
-# would change an answer that was never wrong.
-ALPHA_RAMP_MIN_STEPS = 3
+# decisions. Two: a 50% and a 95% interval are one encoding, as three bands are.
+# At three, a median line, a shaded span and two bands failed at four levels,
+# and adding a third band made the figure pass.
+ALPHA_RAMP_MIN_STEPS = 2
 # The largest mark reads as an ornament rather than as the top of a graded run
 # when it exceeds the *next* largest by this factor. It picks the remedy, not
 # the verdict: a graded run is a size encoding, and clipping it is the wrong
@@ -274,9 +274,9 @@ INK_DELTA_MIN = 24
 # Touching, not centre-inside-mark: see `check_overplotting`.
 OVERPLOT_THRESHOLD = 0.5
 
-# The theme has six categorical slots and the guide's claim is that there is no
-# seventh: a generated hue is indistinguishable from an existing slot under
-# simulated color blindness.
+# The theme has six categorical slots: Okabe-Ito publishes eight, black is the
+# ink, and yellow vanishes on white as a line. A chosen limit, not a measured
+# one: `#90183c` clears both separation floors against all six.
 MAX_SERIES_HUES = 6
 
 # Slack, in display pixels, beyond the two strokes' half-widths at which two
@@ -2160,15 +2160,11 @@ def check_contrast_stack(fig: Figure) -> tuple[bool | str, str]:
     at `alpha=0.02` reach 1% and `Ink coverage` warns. Alpha alone cannot tell
     those apart and the render can.
 
-    A contrast floor is the wrong tool. Compositing
-    each artist over its panel and requiring WCAG 2.1's 3:1 non-text ratio
-    sounds principled and condemns the project's own palette: Okabe-Ito orange
-    `#E69F00` measures **2.25:1 on white at full opacity** and can never clear
-    the floor at any alpha, and the green needs 0.9. That floor is also one
-    this project deliberately keeps advisory, in `check_palette`, where a
-    sub-3:1 hue is legal and merely obligates a second channel. Borrowing it as
-    a hard gate here would be the same category error as judging a
-    mathtext script against the body type floor.
+    A contrast floor is the wrong tool. Compositing each artist over its panel
+    and requiring WCAG's 3:1 asks whether a mark can be seen, and this row asks
+    whether one mark leads the others. A figure can pass either and fail the
+    other. `check_mark_contrast` asks the first question, under
+    `strict_accessibility`.
     """
     import numpy as np
 
@@ -4740,8 +4736,8 @@ def bars_rest_on_a_shared_edge(ax: Axes, vertical: bool) -> bool:
     misstates every one of them. A Gantt bar's length is a duration and its
     position is a start date; a waterfall segment's length is a delta and its
     base is the running total. Neither is measured from the axis edge, so
-    neither has a baseline to truncate, and the row's own advice - "the fix is
-    the form, not the axis" - is not actionable against them.
+    neither has a baseline to truncate, and the row's own advice, to start the
+    axis at zero, is not actionable against them.
 
     The shared edge is the modal one rather than a unanimous one, so a stacked
     chart is read by its bottom row rather than not at all. On its own that is
@@ -4951,8 +4947,9 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
                 bad.append(
                     f"ax{i} bars on a truncated {axis} axis (stops at "
                     f"{edge:.4g}, short of zero): bar length encodes the value, "
-                    "so a cut baseline misstates every ratio  [FIX] the fix is "
-                    "the form, not the axis - use a dot plot")
+                    "so a cut baseline misstates every ratio  [FIX] start "
+                    "the axis at zero; if zero is not meaningful, use a dot "
+                    "plot")
     if not bad:
         return True, "no pie, no 3D, no truncated bar baseline"
     return False, "; ".join(bad)
@@ -6763,10 +6760,12 @@ def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
 
     from matplotlib.colors import to_hex
     from matplotlib.collections import LineCollection, PathCollection
+    from matplotlib.lines import Line2D
 
     found: dict[str, list[int]] = {}
     unmeasured: list[str] = []
     measured = 0
+    lines = others = False
     for i, ax in enumerate(_all_axes(fig)):
         if not ax.get_visible():
             continue
@@ -6790,6 +6789,14 @@ def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
                     (_contrast_255([255 * c for c in _over(p[:3], p[3], ground)],
                                    behind), p) for p in paints)
                 if best < MARK_CONTRAST_MIN:
+                    # A stroke has no edge to darken: an outline drawn as a
+                    # path effect is not read.
+                    if (isinstance(artist, LineCollection)
+                            or isinstance(artist, Line2D)
+                            and _no_marker(artist.get_marker())):
+                        lines = True
+                    else:
+                        others = True
                     alpha = f" at alpha {paint[3]:.2g}" if paint[3] < 1 else ""
                     # Floored, so 2.996 cannot print as the 3.00 it misses.
                     said = (f"{to_hex(paint)}{alpha} at "
@@ -6799,12 +6806,14 @@ def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
                         panels.append(i)
     skipped = "; not measured: " + ", ".join(unmeasured) if unmeasured else ""
     if found:
+        outline = (f"outline the mark in a dark edge of {FURNITURE_FLOOR_PT}pt "
+                   "or more on the page, or ") if others else ""
         return False, (
             f"under {MARK_CONTRAST_MIN}:1 on the ground: "
             + "; ".join(", ".join(f"ax{i}" for i in where) + ": " + said
                         for said, where in found.items())
-            + skipped + "  [FIX] outline the mark in a dark edge, or use a "
-            "darker hue; on white "
+            + skipped + f"  [FIX] {outline}use a darker hue"
+            + (" for a line" if lines and others else "") + "; on white "
             + ", ".join(MARK_CONTRAST_HUES) + " clear it  [WHY] WCAG 2.2 "
             "SC 1.4.11: a reader with low vision may not see the mark at all")
     if unmeasured:
@@ -7401,7 +7410,7 @@ def main() -> None:
         print("Verify against `\\the\\textwidth` in your own document before "
               "trusting one for anything that matters.\n")
         for name, pt in sorted(VENUE_WIDTH_PT.items()):
-            print(f"  {name:<16} {pt:>7.2f} pt   ({pt / 72:.2f} in)")
+            print(f"  {name:<16} {pt:>7.2f} pt   ({_round_down(pt / 72, 2):.2f} in)")
         print()
         return
 

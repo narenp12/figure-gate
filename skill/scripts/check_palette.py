@@ -763,9 +763,9 @@ CHROMA_MIN = 0.10
 # cube against a metric that had no calibration, so that agreement is a
 # coincidence and is not evidence for these numbers.
 #
-# The published Okabe-Ito set clears `CVD_TARGET` at every one of its 28 pairs
-# and misses `NORMAL_FLOOR` at one, orange #E69F00 against yellow #F0E442 at
-# 20.75, the pair `figure.mplstyle` drops. Stone et al.'s per-axis model fails
+# The six shipped slots clear both floors on all 15 pairs. The published set's
+# other 13 include black or yellow, which the lightness and chroma rows reject;
+# one misses `NORMAL_FLOOR`, orange #E69F00 against yellow #F0E442 at 20.75. Stone et al.'s per-axis model fails
 # two more; the style guide gives the numbers.
 #
 # `--ordinal` does not use these. Adjacent steps of a ramp are compared for

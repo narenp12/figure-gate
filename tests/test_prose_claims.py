@@ -1242,6 +1242,9 @@ COUNTEREXAMPLE_HEXES = {
     # test_dichromacy_is_not_the_worst_case. Its margins are 1.9 and 0.7, so
     # the demonstration survives rounding to the 0.1 the guide prints.
     "#1a80b8", "#fb00e4",
+    # A hue that clears both floors against all six slots, quoted to say the
+    # limit of six is chosen. See test_a_seventh_hue_can_clear_the_floors.
+    "#90183c",
 }
 KNOWN_HEXES |= COUNTEREXAMPLE_HEXES
 
@@ -1374,6 +1377,14 @@ def test_the_rdbu_window_is_the_one_that_passes_the_palette_gates():
 # because that is where the surviving copy was.
 
 RETRACTED_CLAIMS = {
+    "a seventh hue being impossible": {
+        "pattern": r"no seventh (series )?hue|indistinguishable from an "
+                   r"existing slot",
+        "instead": "six is the size of the published set less black and "
+                   "yellow, a chosen limit",
+        "why": "#90183c clears both separation floors against all six slots",
+        "retracted": "2026-12-23",
+    },
     "Moreland on a diverging map needing a meaningful zero": {
         "pattern": r"why a diverging map needs a meaningful zero",
         "instead": "Moreland (2009) recommends diverging maps for general "

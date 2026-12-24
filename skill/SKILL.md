@@ -61,7 +61,8 @@ Then set two things and nothing else:
 2. Set `CONTENT_WIDTH_PT` at the top of `check_figure.py` to the usable width,
    in points, of the page the figure lands in. Render one page, place a
    full-width figure, and measure. Within about 5% is fine: the error moves the
-   measured type and stroke sizes by the same 5%.
+   measured type and stroke sizes by the same 5%, so keep both that far clear of
+   their floors.
 
 The second of those is one copy's setting. When more than one person authors the
 figures, or a build has to agree with them, write the thresholds in a
@@ -315,8 +316,8 @@ every other, and the first six slots clear that. The worst pair is `#0072B2` vs
 `#CC79A7` at ΔE 12.8 under protanopia, against a target of 10.5. That limit used
 to read five, because the sixth measured 7.9 against a target of 8 in OKLab,
 whose distances have no calibrated threshold, and the two spaces do not agree
-on which pair is worst. There is no seventh series hue either: a generated
-one is indistinguishable from an existing slot under simulated color blindness.
+on which pair is worst. Six is what the published palette leaves once black is
+the ink and yellow is held out. It is a chosen limit, not a measured one.
 
 `figure.mplstyle` sets `axes.prop_cycle` to the six series slots, so a figure
 built on the sheet is on the right palette without anyone remembering to say so.
@@ -440,8 +441,12 @@ figure renders identically either way, so nothing on screen shows it.
 
 **If text does not fit, cut the text.** "Acquisition function ranks the
 candidate molecules" becomes "Rank every candidate." The caption carries the
-rest. Shrinking type to fit is how a figure ends up rendering at 6pt on a
+rest. Shrinking type to fit is how a figure ends up unreadable on a
 lecture-hall screen while looking fine on your monitor.
+
+**The 6pt floor is for print.** It comes from journals, and a slide is read from
+the back of a room. Raise `TYPE_FLOOR_PT` for slides. This guide has no measured
+number for them.
 
 ## Wire the gates into the build
 

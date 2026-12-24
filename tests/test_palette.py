@@ -917,6 +917,27 @@ def test_a_ramp_of_one_step_has_no_steps_to_be_uneven():
     assert detail == (True, "single step")
 
 
+def test_a_seventh_hue_can_clear_the_floors():
+    """The guide said none could. Six is a chosen limit."""
+    slots = ["#E69F00", "#56B4E9", "#009E73", "#0072B2", "#D55E00", "#CC79A7"]
+    ok, rows = cp.check([*slots, "#90183c"], all_pairs=True)
+    assert ok, rows
+
+
+def test_the_six_slots_carry_the_evidence_for_the_floors():
+    """15 pairs in the gamut the floors are defined on. Black and yellow are
+    outside it, and the other 13 pairs each include one."""
+    import itertools
+    slots = ["#E69F00", "#56B4E9", "#009E73", "#0072B2", "#D55E00", "#CC79A7"]
+    pairs = [cp.pair_separation(a, b) for a, b in itertools.combinations(slots, 2)]
+    assert len(pairs) == 15 and 28 - len(pairs) == 13
+    assert min(p["cvd"] for p in pairs) >= cp.CVD_TARGET
+    assert min(p["normal"] for p in pairs) >= cp.NORMAL_FLOOR
+    for out in ("#000000", "#F0E442"):
+        rows = {n.split(" (")[0]: s for n, s, _ in cp.check([out])[1]}
+        assert rows["Lightness band"] is False or rows["Chroma floor"] is False
+
+
 def test_no_srgb_colour_leaves_a_cone_channel_negative():
     """The step into `_post_adapt` is linear in the colour, so the eight
     corners of the cube bound every colour in it."""
