@@ -877,7 +877,7 @@ def residual():
 @styled
 def density():
     rng = np.random.default_rng(23)
-    genotypes = (("wild type", 0.0), ("mutant", 0.55))
+    genotypes = (("wild type", 0.0, SERIES[3]), ("mutant", 0.55, SERIES[4]))
 
     def draw(shift, size):
         x = rng.normal(2.4 + shift, 0.62, size)
@@ -887,12 +887,12 @@ def density():
                                sharey=True, constrained_layout=True)
 
     small = 55
-    for i, (label, shift) in enumerate(genotypes):
+    for label, shift, color in genotypes:
         x, y = draw(shift, small)
         # Area, not diameter: `s` is a squared diameter, so a value carried
         # into it is carried as area, which is what `check_mark_ratio` measures
         # and caps at 5x. The range here is 4x, deliberately under the cap.
-        a.scatter(x, y, s=rng.uniform(6.0, 24.0, small), color=SERIES[i],
+        a.scatter(x, y, s=rng.uniform(6.0, 24.0, small), color=color,
                   linewidths=0.0, label=label)
     a.set_xlabel("log expression")
     a.set_ylabel("log activity")
@@ -900,11 +900,13 @@ def density():
     # A legend and not direct labels: the two clouds interpenetrate, so there
     # is no point in either that is plainly nearest one group and not the other
     # — which is the condition a direct label needs and this panel cannot meet.
+    # Blue and vermillion rather than the first two slots, which are under 3:1
+    # on white and need the direct label.
     a.legend(loc="upper left")
 
     large = 20000
     pooled = [np.concatenate(v) for v in
-              zip(*(draw(shift, large) for _label, shift in genotypes))]
+              zip(*(draw(shift, large) for _label, shift, _color in genotypes))]
     # `mincnt=1` leaves empty bins unpainted. Without it the panel ships a
     # rectangle of the ramp's darkest color over everything the sample never
     # reached, and "no cells here" reads as the smallest measured value.
@@ -1503,7 +1505,8 @@ def broadening():
 # `check_series_color` gates every pair in a panel that carries one, not only
 # neighbours in draw order. Here the curves also gate every pair by touching:
 # each runs from (0, 0) to (1, 1). The four colours are the sheet's blue,
-# orange, green and purple, which puts both pairs Stone et al.'s model
+# vermillion, green and purple, the four that clear 3:1 on white and so may be
+# keyed by a legend alone. That puts both pairs Stone et al.'s model
 # disagrees with CAM02-UCS on (#0072b2/#cc79a7 and #009e73/#cc79a7) side by
 # side. After Fig 4 of doi:10.1371/journal.pone.0330044.
 
@@ -1519,7 +1522,7 @@ def classifiers():
     # Binormal ROC curves, TPR = Phi(a - b z). Unequal slopes `b` are what
     # make two curves cross.
     for name, a, b, color in (("logistic", 1.55, 1.00, SERIES[3]),
-                              ("random forest", 1.75, 1.45, SERIES[0]),
+                              ("random forest", 1.75, 1.45, SERIES[4]),
                               ("SVM", 1.45, 0.75, SERIES[2]),
                               ("naive Bayes", 1.30, 1.10, SERIES[5])):
         tpr = np.array([normal.cdf(a - b * z) for z in threshold])

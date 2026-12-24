@@ -217,7 +217,7 @@ from two display standards, where it is a minimum for text and normal vision,
 and applies it to graphics by analogy with large text.
 
 Orange `#E69F00` and sky blue `#56B4E9`, the first two slots of
-`figure.mplstyle`, are under it on white. 15 of the 25 example figures fail the
+`figure.mplstyle`, are under it on white. 13 of the 25 example figures fail the
 row. `MARK_CONTRAST_HUES` holds the four slots that clear it:
 
 ```python

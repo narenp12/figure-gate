@@ -428,7 +428,8 @@ behind a threshold this project enforces.
   `check_series_color`.
 - `style-guide.md` and `SKILL.md`: a dash may tell two series apart when a legend
   or a direct label names both.
-- `docs/tutorial.md` labels its curves directly.
+- `docs/tutorial.md` labels its curves directly. `gallery-density` and
+  `gallery-classifiers` key no series under 3:1.
 - `check_identity_channel`: text passes the row only when it names the series, or
   when there are as many unmatched texts as unnamed series. The message says "by
   hue alone" only when no dash, marker, mark type or hatch differs.
@@ -539,7 +540,7 @@ that quote or describe them.
 
 A figure with no description, or a pale yellow line on white, passed the audit,
 so a build could not enforce either. The mode is opt-in because a caption often
-is the description, and because 15 of the 25 example figures fail Mark contrast,
+is the description, and because 13 of the 25 example figures fail Mark contrast,
 14 of them on the style sheet's orange or sky blue. Over the 382 matplotlib
 gallery figures, 115 fail it and 41 warn.
 
