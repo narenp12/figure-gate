@@ -55,8 +55,8 @@ string counts the top-level panels first and the child axes after them.
 | Ink coverage | `INK_MIN, INK_MAX = 0.02, 0.55` | a panel's ink fraction falls outside the band *(advisory)* |
 | Series color | palette gates, `MAX_SERIES_HUES = 6`, `SERIES_CONTACT_PX = 2.0` | a gated pair of hues drawn fails normal-vision separation, or fails CVD separation with no second channel (mark type, dash, marker or hatch) between the two series, or one panel carries more than 6. A panel with a legend or marks without a line gates every pair; otherwise areas that are neighbours in draw order, lines whose strokes meet, each line and its nearest of another hue, and a line and each area it crosses |
 | Dual axis | none | a `twinx` second scale carries data of its own |
-| Form | none | pie, 3D, or bars on a truncated baseline, whether drawn by the bar helper or built by hand from plain rectangles. Bars that each carry their own offset have no shared baseline and are not judged here |
-| Identity channel | none | two or more series, no legend and no text in the axes *(advisory)* |
+| Form | none | pie, 3D, or bars on a truncated baseline, whether drawn by the bar helper or built by hand from plain rectangles. Bars that each carry their own offset have no shared baseline and are not judged here, and neither are bars on a scale that cannot show zero, such as log |
+| Identity channel | none | two or more series, no legend, and fewer texts in the axes than series they could name *(advisory)* |
 | Label attribution | `LABEL_MARGIN = 2.0` | a label's nearest rival series, line or scatter or filled region, is closer than 2x its distance to the one it names |
 | Style sheet | 40 keys; `STYLE_FOREIGN_DRIFT_FRAC = 0.5`, `STYLE_FOREIGN_KEYS_MIN = 2` | the rcParams in effect differ from `figure.mplstyle`, or no sheet was found to compare against. Passes as `nothing to check:` when at least half the keys differ and at least 2 of those sit off matplotlib's defaults: a different sheet is in effect *(advisory)* |
 | Contour dash | none | a signed contour set dashes its negative levels *(advisory)* |

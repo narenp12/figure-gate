@@ -50,6 +50,7 @@ import functools
 import importlib
 import itertools
 import math
+import re
 import sys
 import warnings
 from collections import Counter
@@ -4316,6 +4317,22 @@ def _carried(a: dict[str, set[tuple[Any, ...]]],
     return not shared or any(a[k].isdisjoint(b[k]) for k in shared)
 
 
+def _channels(ax: Axes, artists: list[tuple[Any, str | None, str, list[str]]],
+              ) -> dict[str, dict[str, set[tuple[Any, ...]]]]:
+    """`{hex: {kind: {_second_channel, ...}}}` for one panel's `_data_artists`,
+    which is what `_carried` compares."""
+    channels: dict[str, dict[str, set[tuple[Any, ...]]]] = {}
+    # Error bars are their own kind: plain in every series, filed as lines
+    # they cancelled the dash or marker on the series' line.
+    bars = _errorbar_bars(ax)
+    for artist, _, kind, hexes in artists:
+        key = "bars" if id(artist) in bars else kind
+        for h in hexes:
+            channels.setdefault(h, {}).setdefault(key, set()).add(
+                _second_channel(artist, kind))
+    return channels
+
+
 def _separation(cp: Any, ax: Axes, distinct: list[str],
                 artists: list[tuple[Any, str | None, str, list[str]]],
                 ) -> tuple[list[str], list[str]]:
@@ -4327,15 +4344,7 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
     comment makes secondary encoding mandatory below it, and the row's [FIX]
     asks for it. `NORMAL_FLOOR` is excused by nothing, as its comment says.
     `artists` is `_data_artists(ax)`, harvested once by the caller."""
-    channels: dict[str, dict[str, set[tuple[Any, ...]]]] = {}
-    # Error bars are their own kind: plain in every series, filed as lines
-    # they cancelled the dash or marker on the series' line.
-    bars = _errorbar_bars(ax)
-    for artist, _, kind, hexes in artists:
-        key = "bars" if id(artist) in bars else kind
-        for h in hexes:
-            channels.setdefault(h, {}).setdefault(key, set()).add(
-                _second_channel(artist, kind))
+    channels = _channels(ax, artists)
     measured = []
     for i, j in sorted(_gated_pairs(ax, distinct, artists)):
         a, b = distinct[i], distinct[j]
@@ -4755,13 +4764,29 @@ def _baselined_bars(ax: Axes) -> str | None:
     return None
 
 
+def _scale_holds_zero(axis: Any) -> bool:
+    """Whether this axis could show zero, and so whether leaving it out was a
+    choice. Asked of the scale rather than read off its name, so `symlog`,
+    `asinh` and a project's own scale are answered too.
+
+    Both questions are needed. A log scale clips zero to a finite number, and
+    only its limits refuse it; a `function` scale built on `np.log` accepts zero
+    as a limit, and only its transform refuses it.
+    """
+    import numpy as np
+    low, _ = axis.limit_range_for_scale(0.0, 1.0)
+    with np.errstate(all="ignore"):
+        at_zero = axis.get_transform().transform(np.array([0.0]))
+    return low == 0 and bool(np.isfinite(at_zero).all())
+
+
 @_measured
 def check_form(fig: Figure) -> tuple[bool | str, str]:
     """The mechanical subset of form choice - the three cases where the form is
     wrong no matter what the data is: a pie or donut (any `Wedge`), a 3D axes,
-    and bars standing on a shared baseline along a linear axis that starts above
-    zero. `references/choosing-a-form.md` carries the judgement calls this
-    cannot make.
+    and bars standing on a shared baseline along an axis that could show zero
+    and stops short of it. `references/choosing-a-form.md` carries the
+    judgement calls this cannot make.
 
     Returns False naming each case found, else True.
     """
@@ -4801,12 +4826,12 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
         for direction in directions:
             vertical = direction == "vertical"
             lim = ax.get_ylim() if vertical else ax.get_xlim()
-            scale = ax.get_yscale() if vertical else ax.get_xscale()
+            scaled = ax.yaxis if vertical else ax.xaxis
             # A log axis cannot include zero, so a log bar chart is truncated by
             # construction and this gate has nothing to say about it.
             # Negative bars hang from zero too, so an axis that stops short of
             # zero from below cuts them the same way.
-            if scale == "linear" and (min(lim) > 0 or max(lim) < 0):
+            if (min(lim) > 0 or max(lim) < 0) and _scale_holds_zero(scaled):
                 axis = "y" if vertical else "x"
                 edge = min(lim) if min(lim) > 0 else max(lim)
                 bad.append(
@@ -4819,25 +4844,77 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
     return False, "; ".join(bad)
 
 
+def _unnamed_series(labels: dict[str, set[str]],
+                    texts: Sequence[Any]) -> tuple[list[str], int]:
+    """`(names, spare)`: the series no text names, and how many texts name none.
+
+    A text names a series when it carries the label as a word, is itself part of
+    the label, or is drawn in the series' hue. `labels` is `{hex: labels}`, and
+    one hue's artists are one series: naming the curve names its band.
+    """
+    from matplotlib.colors import to_hex
+
+    def flat(s: Any) -> str:
+        return " ".join(str(s).split()).casefold()
+
+    def holds(whole: str, part: str) -> bool:
+        return re.search(rf"(?<!\w){re.escape(part)}(?!\w)", whole) is not None
+
+    words = [(flat(t.get_text()), to_hex(t.get_color())) for t in texts]
+    used: set[int] = set()
+    unnamed: dict[tuple[str, ...], str] = {}
+    for hue, names in labels.items():
+        hits = {i for i, (text, color) in enumerate(words)
+                if color == hue
+                or any(holds(text, flat(n))
+                       or (len(text) > 2 and holds(flat(n), text))
+                       for n in names)}
+        used |= hits
+        if not hits:
+            unnamed.setdefault(tuple(sorted(names)), min(names))
+    return list(unnamed.values()), len(words) - len(used)
+
+
 def check_identity_channel(fig: Figure) -> tuple[bool | str, str]:
-    """Identity carried by color and nothing else.
+    """Series the figure draws in different hues and never names.
 
     A warning rather than a gate, and the reason is honesty about what the
-    script can see: it can count the hues, but it cannot tell a direct label
-    from any other piece of text in the axes. Failing on that guess would fire
-    on correct work, and a gate people learn to skip is worse than no gate.
+    script can see. A text that names a series by its label or its hue is a
+    direct label. A text that does neither may still be one, worded differently
+    from the `label=` it stands for, so it is counted against the series left
+    over: one stray "n = 12" does not name two curves, and two unrelated notes
+    are still taken for two labels.
     """
-    labeled = {h for h, label in _data_colors(fig) if label}
-    if len(labeled) < 2:
+    labels: dict[str, set[str]] = {}
+    for h, label in _data_colors(fig):
+        if label:
+            labels.setdefault(h, set()).add(label)
+    if len(labels) < 2:
         return True, NOTHING_TO_CHECK + "fewer than two identified series"
     panels = _all_axes(fig)
     if (any(f.legends for f in _all_figures(fig))
             or any(ax.get_legend() is not None for ax in panels)):
-        return True, f"{len(labeled)} series, legend present"
-    if any(ax.texts for ax in panels):
-        return True, f"{len(labeled)} series, in-axes text (assumed direct labels)"
-    return "warn", (f"{len(labeled)} series told apart by hue alone - no legend "
-                    "and no text in the axes"
+        return True, f"{len(labels)} series, legend present"
+    texts = [t for ax in panels for t in ax.texts
+             if t.get_visible() and str(t.get_text()).strip()]
+    unnamed, spare = _unnamed_series(labels, texts)
+    if not unnamed:
+        return True, f"{len(labels)} series, each named by a direct label"
+    if len(unnamed) <= spare:
+        return True, f"{len(labels)} series, in-axes text (assumed direct labels)"
+
+    channels: dict[str, dict[str, set[tuple[Any, ...]]]] = {}
+    for ax, artists in _data_artists_by_axes(fig).items():
+        for h, kinds in _channels(ax, artists).items():
+            for kind, seen in kinds.items():
+                channels.setdefault(h, {}).setdefault(kind, set()).update(seen)
+    carried = all(_carried(channels[a], channels[b])
+                  for a, b in itertools.combinations(labels, 2))
+    apart = ("told apart by more than hue, but not named" if carried
+             else "told apart by hue alone")
+    missing = ("no text in the axes" if not texts else
+               "no text in the axes naming " + ", ".join(map(repr, unnamed[:4])))
+    return "warn", (f"{len(labels)} series {apart} - no legend and {missing}"
                     "  [FIX] add direct labels rather than a legend: they remove "
                     "the match-the-swatch step, and orange and sky blue are "
                     "under 3:1 on white, where that step is hardest")

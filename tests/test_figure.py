@@ -1578,6 +1578,50 @@ def test_a_dot_plot_is_the_sanctioned_alternative_and_passes():
     assert gates(rows)["Form"] is True
 
 
+@pytest.mark.parametrize("horizontal", [False, True])
+@pytest.mark.parametrize("scale, kw", [
+    ("symlog", {}), ("asinh", {}),
+    ("function", {"functions": (lambda v: v ** 0.5, lambda v: v ** 2)}),
+], ids=["symlog", "asinh", "sqrt"])
+def test_a_cut_baseline_is_read_on_any_scale_that_holds_zero(scale, kw, horizontal):
+    """Only `linear` was read, and these can all start at zero."""
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    (ax.barh if horizontal else ax.bar)([1, 2, 3], [20, 25, 30])
+    (ax.set_xscale if horizontal else ax.set_yscale)(scale, **kw)
+    verdicts = []
+    for low in (10, 0):
+        (ax.set_xlim if horizontal else ax.set_ylim)(low, 31)
+        verdicts.append(cf.check_form(fig)[0])
+    plt.close(fig)
+    assert verdicts == [False, True]
+
+
+def _ln(v):
+    import numpy as np
+    return np.log(v)
+
+
+def _exp(v):
+    import numpy as np
+    return np.exp(v)
+
+
+@pytest.mark.parametrize("scale, kw, lim", [
+    ("log", {}, (10, 31)), ("log", {"nonpositive": "mask"}, (10, 31)),
+    ("logit", {}, (0.1, 0.9)),
+    ("function", {"functions": (_ln, _exp)}, (10, 31)),
+    ("functionlog", {"functions": (lambda v: v * 2, lambda v: v / 2)}, (10, 31)),
+], ids=["log", "log mask", "logit", "function log", "functionlog"])
+def test_a_scale_that_cannot_hold_zero_is_not_a_cut_baseline(scale, kw, lim):
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.bar([1, 2, 3], [0.8 * lim[1], 0.6 * lim[1], 0.9 * lim[1]])
+    ax.set_yscale(scale, **kw)
+    ax.set_ylim(*lim)
+    ok, detail = cf.check_form(fig)
+    plt.close(fig)
+    assert ok is True, detail
+
+
 # --- bars drawn as raw patches ----------------------------------------------
 # `ax.bar` leaves a `BarContainer`, which the gate read. The same chart built
 # from `ax.add_patch(Rectangle(...))` leaves nothing but patches and carried a
@@ -2039,6 +2083,68 @@ def test_identity_channel_is_satisfied_by_a_legend():
     ok, rows = cf.audit(fig)
     plt.close(fig)
     assert gates(rows)["Identity channel"] is True
+
+
+def _two_named_lines(texts=(), **second):
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.plot([0, 1], [0, 1], color=OKABE[0], label="Baseline")
+    ax.plot([0, 1], [1, 0], color=OKABE[1], label="Tuned (ours)", **second)
+    for i, (text, kw) in enumerate(texts):
+        ax.text(0.5, 0.2 + 0.2 * i, text, **kw)
+    try:
+        return cf.check_identity_channel(fig)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("texts, missing", [
+    ([("n = 12", {})], ["Baseline", "Tuned (ours)"]),
+    ([("Baseline", {})], ["Tuned (ours)"]),
+    ([("Baseline", {}), ("Tuned", {"visible": False})], ["Tuned (ours)"]),
+], ids=["a note", "one of two", "a hidden label"])
+def test_text_that_names_no_series_does_not_satisfy_identity(texts, missing):
+    """Any text in the axes silenced the row."""
+    status, detail = _two_named_lines(texts)
+    assert status == "warn", detail
+    head = detail.split("  [FIX]")[0]
+    for name in ("Baseline", "Tuned (ours)"):
+        assert (repr(name) in head) == (name in missing), detail
+
+
+@pytest.mark.parametrize("texts", [
+    [("Baseline", {}), ("Tuned (ours)", {})],
+    [("baseline, n = 12", {}), ("Tuned", {})],
+    [("ours", {"color": OKABE[1]}), ("theirs", {"color": OKABE[0]})],
+], ids=["exact", "reworded", "by hue"])
+def test_a_direct_label_names_its_series(texts):
+    status, detail = _two_named_lines(texts)
+    assert status is True and "named by a direct label" in detail, detail
+
+
+def test_labels_in_other_words_are_assumed_and_said_to_be():
+    status, detail = _two_named_lines([("before", {}), ("after", {})])
+    assert status is True and "assumed" in detail, detail
+
+
+def test_a_label_on_the_curve_names_the_band_in_its_hue():
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    for i, name in enumerate(("one", "two")):
+        ax.plot([0, 1], [i, i + 1], color=OKABE[i], label=name)
+        ax.fill_between([0, 1], [i - .1, i + .9], [i + .1, i + 1.1],
+                        color=OKABE[i], alpha=0.3, label=f"{name}: 95% CI")
+        ax.text(0.5, i + 0.7, name)
+    status, detail = cf.check_identity_channel(fig)
+    plt.close(fig)
+    assert status is True and "named by a direct label" in detail, detail
+
+
+def test_identity_says_hue_alone_only_when_it_is():
+    status, detail = _two_named_lines()
+    assert status == "warn" and "by hue alone" in detail, detail
+    for second in ({"linestyle": "--"}, {"marker": "o"}):
+        status, detail = _two_named_lines(**second)
+        assert status == "warn" and "hue alone" not in detail, detail
+        assert "more than hue" in detail, detail
 
 
 # --- label attribution ------------------------------------------------------

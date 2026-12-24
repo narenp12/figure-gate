@@ -388,6 +388,11 @@ behind a threshold this project enforces.
 - `check_form`: every `BarContainer` on an axes is read, in both directions.
 - `suggest_fixes.py`, Colormap kind: the snippet changes only the maps in
   `flagged`.
+- `check_form`: a cut baseline is read on every scale that can show zero, not on
+  `linear` alone.
+- `check_identity_channel`: text passes the row only when it names the series, or
+  when there are as many unmatched texts as unnamed series. The message says "by
+  hue alone" only when no dash, marker, mark type or hatch differs.
 - `check_fonts`, `check_banking` and `check_type_size`: `[FIX]` and `[WHY]` text.
 - `figure.mplstyle`: the Type 3 comment.
 - `choosing-a-form.md`: the status of the Cleveland and McGill ordering, dot
@@ -427,6 +432,11 @@ differ in the last bit. Floating bars on an axes cleared a cut series drawn
 beside them. A waterfall whose total bar is its own container now fails on a cut
 axis: that bar starts at zero. The colormap snippet set every panel to `viridis`,
 `RdBu` and `twilight` included.
+
+Bars cut at 10 passed `Form` on `symlog` and on a square-root `function` scale.
+One "n = 12" in the axes passed `Identity channel` for two unnamed lines. In the
+example figures and matplotlib's, every direct label repeats its series' `label=`,
+so a label in other words is still counted and reported as assumed.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it
