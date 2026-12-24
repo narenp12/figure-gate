@@ -426,6 +426,8 @@ behind a threshold this project enforces.
   legend names.
 - An unlabelled line within the new `NEUTRAL_SPREAD_MAX` of grey is furniture to
   `check_series_color`.
+- Colours within the new `HUE_SPELLING_TOL` are one hue to `check_series_color`
+  and `check_identity_channel`, unless one kind of artist labels them apart.
 - `style-guide.md` and `SKILL.md`: a dash may tell two series apart when a legend
   or a direct label names both.
 - `docs/tutorial.md` labels its curves directly. `gallery-density` and
@@ -509,7 +511,8 @@ another for being less of an extrapolation. The 6pt floor comes from print.
 
 `check_palette` warned on orange and sky blue and `audit` passed them under a
 legend, which the guide says is not a direct label. The tutorial ended on that
-figure. A zero line passed in `#777570` and failed in `#777571`. The guide
+figure. A zero line passed in `#777570` and failed in `#777571`. A line in a hex
+failed against its own band in the same RGB rounded to two decimals. The guide
 reserved dashes for hedges while `Series color` advised them for series.
 
 The guides were read against their sources again. Cleveland and McGill (1984)

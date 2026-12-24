@@ -8748,6 +8748,42 @@ def test_an_unlabelled_neutral_line_is_furniture_in_any_grey(grey):
         assert "#7a7090" in row(color="#7a7090")[2]
 
 
+def _rounded(h):
+    return tuple(round(c, 2) for c in matplotlib.colors.to_rgb(h))
+
+
+@pytest.mark.parametrize("hue", ["#E69F00", "#56B4E9", "#009E73", "#0072B2",
+                                 "#D55E00", "#CC79A7"])
+def test_one_hue_in_two_spellings_is_one_series(hue):
+    """A line in a hex and its band in rounded RGB failed for five of six."""
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    ax.plot([0, 1], [0, 1], color=hue, label="mean")
+    ax.fill_between([0, 1], [-0.1, 0.9], [0.1, 1.1], color=_rounded(hue),
+                    alpha=0.2)
+    ax.scatter([0, 1], [0, 1], color=_rounded(hue), label="mean")
+    color = cf.check_series_color(fig)
+    named = cf.check_identity_channel(fig)
+    plt.close(fig)
+    assert color[0] is True and "up to 1 data hue" in color[1], color
+    assert named[0] is True, named
+
+
+@pytest.mark.parametrize("step, labels, ok", [
+    (2, (None, None), True),
+    (3, (None, None), False),
+    (2, ("a", "a"), True),
+    (2, ("a", "b"), False),
+], ids=["within", "past", "same label", "two labels"])
+def test_two_labels_in_nearly_one_hue_still_fail(step, labels, ok):
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    for i, label in enumerate(labels):
+        ax.plot([0, 1], [i, 1 - i], label=label,
+                color=(0, (114 + i * step) / 255, 178 / 255))
+    status, detail = cf.check_series_color(fig)
+    plt.close(fig)
+    assert (status is not False) is ok, detail
+
+
 def test_every_ink_token_is_neutral_by_the_spread_rule():
     spreads = [max(c) - min(c) for c in
                (bytes.fromhex(h[1:]) for h in cf.INK_TOKENS)]

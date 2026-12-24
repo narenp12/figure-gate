@@ -82,7 +82,8 @@ __all__ = [
     "MEASURE_DPI", "METRIC_RC_KEYS", "DRAW_RC_ATTR", "MARK_RATIO_MAX",
     "ALPHA_RAMP_MIN_STEPS", "MARK_ORNAMENT_GAP", "ALPHA_LEVELS_MAX",
     "OPAQUE_ALPHA_MIN", "INK_DELTA_MIN", "OVERPLOT_THRESHOLD",
-    "MAX_SERIES_HUES", "SERIES_CONTACT_PX", "INK_TOKENS", "NEUTRAL_SPREAD_MAX", "FRAME_TOL", "LABEL_MARGIN",
+    "MAX_SERIES_HUES", "SERIES_CONTACT_PX", "INK_TOKENS", "NEUTRAL_SPREAD_MAX",
+    "HUE_SPELLING_TOL", "FRAME_TOL", "LABEL_MARGIN",
     "MARK_RIDE_TOL_PX", "MARK_RIDE_FRAC_MIN", "SERIES_ENCLOSED_FRAC",
     "TEXT_CLUTTER_MAX", "TEXT_BLEND_TOL", "TEXT_EDGE_WINDOW", "TEXT_EDGE_TOL",
     "TEXT_BACKDROP_MIN_SHARE", "TEXT_FOOTPRINT_MIN_PX", "TEXT_CONTRAST_MIN",
@@ -319,6 +320,11 @@ INK_TOKENS = {"#000000", "#52514e", "#777570",     # ink primary/secondary/muted
 # many 8-bit steps of each other, whichever grey it is. 12 is the widest spread
 # among `INK_TOKENS`, at `#c3c2b7`, so every token qualifies.
 NEUTRAL_SPREAD_MAX = 12
+
+# Two colours this close on every 8-bit channel are one hue written two ways. A
+# hex and its RGB rounded to two decimals differ by at most 0.005 * 255 = 1.3
+# before rounding to whole steps, so by at most 2 after.
+HUE_SPELLING_TOL = 2
 
 # Two axes are the same frame when their bounds agree this closely. An inset or
 # a colorbar never does; `twinx`/`twiny` always does.
@@ -3928,13 +3934,54 @@ def _flatten(artists: list[tuple[Any, str | None, str, list[str]]]
 
 def _data_artists_by_axes(
         fig: Figure) -> dict[Axes, list[tuple[Any, str | None, str, list[str]]]]:
-    """`_data_artists` for every panel that draws a categorical colour."""
+    """`_data_artists` for every panel that draws a categorical colour, each
+    hue in one spelling."""
     out = {}
     for ax in _all_axes(fig):
         artists = [a for a in _data_artists(ax) if not _neutral_furniture(a)]
         if artists:
             out[ax] = artists
-    return out
+    return _one_spelling(out)
+
+
+def _one_spelling(
+        by_ax: dict[Axes, list[tuple[Any, str | None, str, list[str]]]]
+) -> dict[Axes, list[tuple[Any, str | None, str, list[str]]]]:
+    """`by_ax` with hues within `HUE_SPELLING_TOL` renamed to the first drawn.
+
+    A line in a hex and its band in the same RGB rounded to two decimals read as
+    two series nobody could tell apart. Two labels on one kind of artist stay
+    apart, because there that reading is right.
+    """
+    labels: dict[str, dict[str, set[str]]] = {}
+    for artists in by_ax.values():
+        for _, label, kind, hexes in artists:
+            for h in hexes:
+                named = labels.setdefault(h, {}).setdefault(kind, set())
+                if label:
+                    named.add(label)
+    steps = range(-HUE_SPELLING_TOL, HUE_SPELLING_TOL + 1)
+    near = sorted(itertools.product(steps, repeat=3),
+                  key=lambda d: sum(map(abs, d)))
+    first: dict[tuple[int, ...], str] = {}
+    spelled: dict[str, str] = {}
+    for h, kinds in labels.items():
+        rgb = tuple(bytes.fromhex(h[1:]))
+        for step in near:
+            root = first.get(tuple(c + d for c, d in zip(rgb, step)))
+            if root and all(len(named | labels[root].get(kind, set())) < 2
+                            or named == labels[root].get(kind)
+                            for kind, named in kinds.items()):
+                spelled[h] = root
+                for kind, named in kinds.items():
+                    labels[root].setdefault(kind, set()).update(named)
+                break
+        else:
+            first[rgb] = spelled[h] = h
+    return {ax: [(artist, label, kind,
+                  list(dict.fromkeys(spelled[h] for h in hexes)))
+                 for artist, label, kind, hexes in artists]
+            for ax, artists in by_ax.items()}
 
 
 def _neutral_furniture(
