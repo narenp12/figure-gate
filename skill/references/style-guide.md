@@ -41,7 +41,7 @@ page.
 plt.style.use("figure.mplstyle")
 
 STYLE:       journal figure, no shadows/cards/chips
-             dashing = unobserved/projected/threshold only
+             dashing = unobserved/projected/threshold, or a named series
              layout = constrained_layout
 
 COLOR:       categorical  Okabe-Ito, first N in order
@@ -628,7 +628,9 @@ through the data.
 - Status colors are status only.
 - Color follows the entity, not its rank.
 - Sequential is monotone in lightness, evenly stepped. Never jet.
-- Dashing means unobserved, projected, or threshold, and nothing else. Pass
+- Dashing means unobserved, projected, or threshold. It may also tell two series
+  apart when a legend or a direct label names both. Do not use both meanings in
+  one figure. Pass
   `linestyles="solid"` to `contour` on signed data, because matplotlib dashes
   negative levels by default, and that reads here as a hedge the contour is not
   making.

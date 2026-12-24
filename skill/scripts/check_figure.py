@@ -82,7 +82,7 @@ __all__ = [
     "MEASURE_DPI", "METRIC_RC_KEYS", "DRAW_RC_ATTR", "MARK_RATIO_MAX",
     "ALPHA_RAMP_MIN_STEPS", "MARK_ORNAMENT_GAP", "ALPHA_LEVELS_MAX",
     "OPAQUE_ALPHA_MIN", "INK_DELTA_MIN", "OVERPLOT_THRESHOLD",
-    "MAX_SERIES_HUES", "SERIES_CONTACT_PX", "INK_TOKENS", "FRAME_TOL", "LABEL_MARGIN",
+    "MAX_SERIES_HUES", "SERIES_CONTACT_PX", "INK_TOKENS", "NEUTRAL_SPREAD_MAX", "FRAME_TOL", "LABEL_MARGIN",
     "MARK_RIDE_TOL_PX", "MARK_RIDE_FRAC_MIN", "SERIES_ENCLOSED_FRAC",
     "TEXT_CLUTTER_MAX", "TEXT_BLEND_TOL", "TEXT_EDGE_WINDOW", "TEXT_EDGE_TOL",
     "TEXT_BACKDROP_MIN_SHARE", "TEXT_FOOTPRINT_MIN_PX", "TEXT_CONTRAST_MIN",
@@ -314,6 +314,11 @@ def _advisory_gates() -> frozenset[str]:
 INK_TOKENS = {"#000000", "#52514e", "#777570",     # ink primary/secondary/muted
               "#898781",                           # muted, pre-4.5:1 spelling
               "#e1e0d9", "#c3c2b7", "#ffffff"}     # grid, axis, surface
+
+# An unlabelled line is furniture when its red, green and blue are within this
+# many 8-bit steps of each other, whichever grey it is. 12 is the widest spread
+# among `INK_TOKENS`, at `#c3c2b7`, so every token qualifies.
+NEUTRAL_SPREAD_MAX = 12
 
 # Two axes are the same frame when their bounds agree this closely. An inset or
 # a colorbar never does; `twinx`/`twiny` always does.
@@ -3907,6 +3912,8 @@ def _data_colors_by_axes(
       nothing in the figure means. Whether the connector's *stroke* is thick
       enough to see is a real question and `check_line_weight` still asks it.
     - the ink tokens, per `INK_TOKENS` above
+    - an unlabelled line in any other neutral, which is a rule or a context
+      curve; see `_neutral_furniture`
     """
     return {ax: _flatten(artists)
             for ax, artists in _data_artists_by_axes(fig).items()}
@@ -3924,10 +3931,30 @@ def _data_artists_by_axes(
     """`_data_artists` for every panel that draws a categorical colour."""
     out = {}
     for ax in _all_axes(fig):
-        artists = _data_artists(ax)
+        artists = [a for a in _data_artists(ax) if not _neutral_furniture(a)]
         if artists:
             out[ax] = artists
     return out
+
+
+def _neutral_furniture(
+        harvested: tuple[Any, str | None, str, list[str]]) -> bool:
+    """Whether a `_data_artists` entry is an unlabelled neutral line.
+
+    Exact matching against `INK_TOKENS` passed a zero line in `#777570` and
+    failed it in `#777571`. `check_mark_contrast` still measures these lines:
+    a rule nobody can see is a finding whatever its role.
+    """
+    from matplotlib.collections import LineCollection
+    from matplotlib.lines import Line2D
+
+    artist, label, _, hexes = harvested
+    if label or not (isinstance(artist, LineCollection)
+                     or isinstance(artist, Line2D)
+                     and _no_marker(artist.get_marker())):
+        return False
+    return all(max(rgb) - min(rgb) <= NEUTRAL_SPREAD_MAX
+               for rgb in (bytes.fromhex(h[1:]) for h in hexes))
 
 
 def _drawn_patches(ax: Axes) -> list[Any]:
@@ -4474,7 +4501,8 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
         # the row can see are the ones worth naming.
         fails.append(cvd(a, b, sep)
                      + "  [FIX] separate the pair by dash, marker, hatch "
-                       "or mark type as well as hue, or move one of the pair")
+                       "or mark type as well as hue, and name both, or move "
+                       "one of the pair")
     else:
         a, b, sep, _ = min(measured, key=lambda m: m[2]["cvd"])
         detail = cvd(a, b, sep)
@@ -4489,9 +4517,56 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
     return fails, notes
 
 
+def _faint_unnamed(
+        fig: Figure,
+        by_ax: dict[Axes, list[tuple[Any, str | None, str, list[str]]]]
+) -> list[str]:
+    """Series under `MARK_CONTRAST_MIN` that only a legend names, described.
+
+    `check_palette` asks a direct label of these hues, because a legend leaves
+    the reader matching a faint swatch to a faint curve. Read at full opacity:
+    a band's own transparency is not the hue's. An outline that reaches the
+    floor carries its fill. With no legend, `check_identity_channel` says it.
+    A panel holding an image is skipped, since its ground is not one colour.
+    Texts are matched to series as that row matches them.
+    """
+    panels = _all_axes(fig)
+    legends = [lg for f in _all_figures(fig) for lg in f.legends]
+    legends += [ax.get_legend() for ax in panels]
+    if not any(lg is not None and lg.get_visible() for lg in legends):
+        return []
+    labels: dict[str, set[str]] = {}
+    ratios: dict[str, float] = {}
+    for ax, artists in by_ax.items():
+        if any(im.get_visible() for im in ax.images):
+            continue
+        behind = [255 * g for g in _ground_rgb(fig, ax)]
+        for artist, label, _, hexes in artists:
+            if not label:
+                continue
+            paints = [p for element in _paints(artist) for p in element]
+            best = max((_contrast_255([255 * c for c in p[:3]], behind)
+                        for p in paints), default=math.inf)
+            for h in hexes:
+                labels.setdefault(h, set()).add(label)
+                ratios[h] = min(ratios.get(h, math.inf), best)
+    if len(labels) < 2:
+        return []
+    texts = [t for ax in panels for t in ax.texts
+             if t.get_visible() and str(t.get_text()).strip()]
+    unnamed, spare = _unnamed_series(labels, texts)
+    if len(unnamed) <= spare:
+        return []
+    return [f"{min(names)!r} in {h} at {_round_down(ratios[h]):.1f}:1"
+            for h, names in labels.items()
+            if ratios[h] < MARK_CONTRAST_MIN and min(names) in unnamed]
+
+
 @_measured
 def check_series_color(fig: Figure) -> tuple[bool | str, str]:
     """The hues actually drawn, put through the palette gates.
+
+    Warns, rather than fails, on a series under 3:1 that only a legend names.
 
     The hole this closes: `check_palette.py` judges a list of hexes someone
     remembered to paste into a terminal, and this file never looked at color at
@@ -4618,14 +4693,22 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
         (len(list(dict.fromkeys(h for h, _, _ in items)))
          for items in by_ax.values()), default=0)
     head = f"up to {max_per_panel} data hues per panel"
+    faint = _faint_unnamed(fig, artists_by_ax)
+    advice = (f"under {MARK_CONTRAST_MIN}:1 on the ground and named only in "
+              f"the legend: {', '.join(faint[:4])}  [FIX] label each at the "
+              "mark  [WHY] a legend leaves the reader matching a faint swatch "
+              "to a faint mark") if faint else ""
     if fails:
-        return False, f"{head}; " + "; ".join(fails)
+        return False, f"{head}; " + "; ".join(fails + [advice] * bool(faint))
     if cp is None:
         # The hue-count and identity-collision checks above ran; separation,
         # the reason this row exists, did not. A pass would say otherwise.
         return "warn", (DID_NOT_RUN + f"{head}; " + "; ".join(notes)
                         + "  [FIX] copy check_palette.py in beside it, or "
-                        "install the package")
+                        "install the package"
+                        + (f"; {advice}" if faint else ""))
+    if faint:
+        return "warn", f"{head}; " + "; ".join(notes + [advice])
     if max_per_panel < 2 and not notes:
         return True, NOTHING_TO_CHECK + f"{head}, so no pair to separate"
     return True, f"{head}; " + ("; ".join(notes) if notes else "nothing to compare")

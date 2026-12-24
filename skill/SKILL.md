@@ -149,7 +149,8 @@ it was decoration.
 
 Dashing means something specific: *unobserved*, *projected*, or *threshold*. A
 true-but-unknown curve is dashed because it is unknown. A guide ring is not,
-because "this is a cycle" is not a hedge.
+because "this is a cycle" is not a hedge. The one exception is a dash that tells
+two series apart, which needs a legend or a direct label naming both.
 
 **5. Compose deliberately.** Every gate in this skill is an *elimination* gate.
 Each one forbids a single enumerated failure, and none of them ever looks at the

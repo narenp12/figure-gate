@@ -422,6 +422,13 @@ behind a threshold this project enforces.
 - `check_mark_contrast`: a line is offered a darker hue only, and an outline is
   given its minimum width.
 - `--venues` and `docs/cli.md` round widths in inches down.
+- `check_series_color` warns on a series under `MARK_CONTRAST_MIN` that only a
+  legend names.
+- An unlabelled line within the new `NEUTRAL_SPREAD_MAX` of grey is furniture to
+  `check_series_color`.
+- `style-guide.md` and `SKILL.md`: a dash may tell two series apart when a legend
+  or a direct label names both.
+- `docs/tutorial.md` labels its curves directly.
 - `check_identity_channel`: text passes the row only when it names the series, or
   when there are as many unmatched texts as unnamed series. The message says "by
   hue alone" only when no dash, marker, mark type or hatch differs.
@@ -498,6 +505,11 @@ Some reasons were wrong where the rules stand. A seventh hue can clear the
 floors. Tritan was left ungated because the project's palette would miss, and
 that palette was also evidence for the floors. One 4x rule was preferred to
 another for being less of an extrapolation. The 6pt floor comes from print.
+
+`check_palette` warned on orange and sky blue and `audit` passed them under a
+legend, which the guide says is not a direct label. The tutorial ended on that
+figure. A zero line passed in `#777570` and failed in `#777571`. The guide
+reserved dashes for hedges while `Series color` advised them for series.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it

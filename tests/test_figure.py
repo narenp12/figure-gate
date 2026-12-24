@@ -6658,7 +6658,7 @@ def test_a_second_channel_carries_a_pair_under_the_cvd_target():
     A pair that carries it - distinct dash and distinct marker - has done what
     the row's [FIX] asks, and failing it anyway contradicts the row."""
     ok = _series_color(_two_lines(CVD_PAIR, [("-", "o"), ("--", "s")]))
-    assert ok is True
+    assert ok is not False
 
 
 def test_the_same_pair_without_a_second_channel_still_fails():
@@ -7306,7 +7306,7 @@ def test_custom_dash_patterns_are_compared_as_drawn(dashes, carried):
     """`get_linestyle()` reports every dash tuple as '--', so two visibly
     different dashes read as one channel."""
     ok = _series_color(_two_lines(CVD_PAIR, [(d, None) for d in dashes]))
-    assert ok is carried
+    assert (ok is not False) is carried
 
 
 def _bank(draw):
@@ -7487,7 +7487,7 @@ def test_a_dash_carries_two_lines_that_each_have_a_plain_band():
             ax.fill_between(x, x + off - 0.05, x + off + 0.05, color=c,
                             alpha=0.2)
         ax.legend()
-        verdicts[second] = _series_color(fig)
+        verdicts[second] = _series_color(fig) is not False
     assert verdicts == {"--": True, "-": False}, verdicts
 
 
@@ -8689,6 +8689,69 @@ def test_both_alt_text_warnings_name_a_fix_in_plain_words(clean, text):
     detail = next(d for n, _, d in rows if n == "Alt text")
     assert "  [FIX] " in detail, detail
     assert "discharged" not in detail and "—" not in detail, detail
+
+
+def _two_labelled(hues, legend=True, texts=(), draw="plot", **kw):
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    for i, h in enumerate(hues):
+        if draw == "plot":
+            ax.plot([0, 1], [i, i + 1], color=h, label=f"run {i}", **kw)
+        else:
+            ax.bar([i], [i + 1], color=h, label=f"run {i}", **kw)
+    if legend:
+        ax.legend()
+    for i, s in enumerate(texts):
+        ax.text(0.1, i + 0.5, s)
+    status, detail = cf.check_series_color(fig)
+    plt.close(fig)
+    return status, detail
+
+
+def test_a_faint_series_named_only_by_a_legend_warns():
+    """`check_palette` warned on these two hues and `audit` passed them."""
+    status, detail = _two_labelled(["#E69F00", "#56B4E9"])
+    assert status == "warn" and "'run 0' in #e69f00 at 2.2:1" in detail, detail
+    status, detail = _two_labelled(["#E69F00", "#0072B2"])
+    assert status == "warn" and "run 1" not in detail, detail
+
+
+@pytest.mark.parametrize("hues, kw", [
+    (["#0072B2", "#D55E00"], {}),
+    (["#E69F00", "#56B4E9"], {"texts": ("run 0", "run 1")}),
+    (["#E69F00", "#56B4E9"], {"legend": False}),
+    (["#E69F00", "#56B4E9"], {"draw": "bar", "edgecolor": "black", "linewidth": 1}),
+], ids=["dark hues", "direct labels", "no legend", "outlined bars"])
+def test_the_faint_series_warning_stays_off(hues, kw):
+    """With no legend, `Identity channel` is the row that speaks."""
+    status, detail = _two_labelled(hues, **kw)
+    assert status is True, detail
+
+
+@pytest.mark.parametrize("grey", ["#777570", "#777571", "gray", "#3a3a3a", "#c3c2b7"])
+def test_an_unlabelled_neutral_line_is_furniture_in_any_grey(grey):
+    """`#777570` passed and `#777571` failed, 7.8 dE from the green."""
+    def row(label=None, color=grey):
+        fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+        ax.plot([0, 1], [0, 1], color="#0072B2", label="a")
+        ax.plot([0, 1], [1, 0], color="#009E73", label="b")
+        ax.axhline(0.5, color=color, label=label)
+        ax.legend()
+        hues = {h for h, _ in cf._data_colors(fig)}
+        status, detail = cf.check_series_color(fig)
+        plt.close(fig)
+        return status, detail, hues
+    status, detail, hues = row()
+    assert status is True and hues == {"#0072b2", "#009e73"}, detail
+    # The controls: a label makes it a series, and a hue is never neutral.
+    if grey == "#777571":
+        assert "#777571" in row(label="control")[2]
+        assert "#7a7090" in row(color="#7a7090")[2]
+
+
+def test_every_ink_token_is_neutral_by_the_spread_rule():
+    spreads = [max(c) - min(c) for c in
+               (bytes.fromhex(h[1:]) for h in cf.INK_TOKENS)]
+    assert max(spreads) == cf.NEUTRAL_SPREAD_MAX
 
 
 def test_series_color_names_the_panel_and_says_a_shared_finding_once():
