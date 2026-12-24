@@ -2351,6 +2351,18 @@ def test_contour_dash_passes_on_a_signed_field_drawn_solid():
     assert gates(rows)["Contour dash"] is True
 
 
+@pytest.mark.parametrize("styles", ["dashed", [":", "-", "--"]])
+def test_contour_dash_leaves_the_dashes_an_author_chose(styles):
+    """They were reported as "auto-dashed", with a fix that removes them."""
+    import numpy as np
+    X, Y = _grid()
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.contour(X, Y, np.sin(X) * np.cos(Y), colors="black", linestyles=styles)
+    status, detail = cf.check_contour_dash(fig)
+    plt.close(fig)
+    assert status is True, detail
+
+
 def test_contour_dash_does_not_fire_without_a_negative_level():
     """Nothing is dashed when there is nothing negative to dash, so widening
     the condition to 'any negative level' must not start firing on ordinary
@@ -6729,6 +6741,74 @@ def test_banking_still_warns_on_a_panel_flat_throughout():
     status, detail = cf.check_banking(fig)
     plt.close(fig)
     assert status == "warn" and "taller" in detail, detail
+
+
+def test_banking_reads_an_unplaceable_log_value_as_a_gap():
+    """matplotlib clips it to a far-off number. The panel was "368x wider"."""
+    import numpy as np
+    x = np.linspace(0.0, 1.0, 40)
+    y = np.exp(3 * np.sin(6 * x))
+    factors = []
+    for hole in (0.0, -1.0, np.nan):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        z = y.copy()
+        z[[10, 25]] = hole
+        ax.plot(x, z)
+        ax.set_yscale("log")
+        ax.set_ylim(0.01, 100)
+        fig.canvas.draw()
+        factors.append(cf._banking_factor(ax))
+        plt.close(fig)
+    assert factors == pytest.approx([factors[-1]] * 3)
+    assert 0.1 < factors[-1] < 10
+
+
+def test_banking_keeps_a_line_with_a_repeated_x():
+    """One repeated value turned the row into "nothing to check". A vertical
+    rule has no run at all and stays out."""
+    import numpy as np
+    x = np.linspace(0.0, 1.0, 40)
+    found = []
+    for xs in (x, np.where(x == x[20], x[19], x), np.zeros(40)):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        ax.plot(xs, x ** 2)
+        fig.canvas.draw()
+        found.append(cf._banking_factor(ax))
+        plt.close(fig)
+    assert found[1] == pytest.approx(found[0], rel=0.05)
+    assert found[2] is None
+
+
+def test_overplotting_ignores_a_hidden_scatter():
+    import numpy as np
+    verdicts = []
+    for visible in (True, False):
+        fig, ax = plt.subplots(figsize=(3, 3))
+        pts = np.random.default_rng(0).normal(size=(2, 600))
+        ax.scatter(*pts, s=80, visible=visible)
+        cf._renderer(fig)
+        verdicts.append(cf.check_overplotting(fig)[0])
+        plt.close(fig)
+    assert verdicts == ["warn", True]
+
+
+def test_the_pie_and_3d_cases_name_a_fix():
+    fig = plt.figure(figsize=(6, 3))
+    pie, solid = fig.add_subplot(121), fig.add_subplot(122, projection="3d")
+    pie.pie([1, 2, 3])
+    solid.plot([0, 1], [0, 1], [0, 1])
+    status, detail = cf.check_form(fig)
+    plt.close(fig)
+    assert status is False and detail.count("  [FIX] ") == 2, detail
+
+
+def test_the_placed_fraction_warning_names_a_fix():
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.set_xlabel("Label", fontsize=12)
+    r, _ = cf._renderer(fig)
+    status, detail = cf.check_type_size(fig, r, scale=1.0, placed_frac=0.3)
+    plt.close(fig)
+    assert status == "warn" and "  [FIX] author at the width" in detail, detail
 
 
 def test_banking_drops_a_constant_reference_line():

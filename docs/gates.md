@@ -174,7 +174,7 @@ the two strings and no fix.
 |---|---|---|
 | Clipping | Turn on `constrained_layout`, or widen the figure | yes |
 | Text collision | Move one of the two named strings. Which one is free is yours to know | |
-| Text readability | Move the label to clear ground, or case it against the ink under it | |
+| Text readability | Move the label to clear ground, or case it against a gridline. Casing does not rescue a label on a curve | |
 | Contrast stack | Take one artist to alpha 1, and keep to three alpha levels. A fan chart's bands are one level, so it needs its median line rather than fewer intervals | yes |
 | Mark ratio | Clip the size array when one mark is an ornament among marks otherwise alike. When the sizes are graded, carry the quantity by position instead | yes |
 | Overplotting | Thin the counts, or switch to `hexbin`. Alpha does not move this row | yes |

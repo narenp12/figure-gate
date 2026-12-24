@@ -175,8 +175,9 @@ def _mul3(m: Sequence[Sequence[float]],
 def _post_adapt(rgb: Sequence[float], f_l: float) -> tuple[float, float, float]:
     """CIECAM02's nonlinear response compression, odd-symmetric about zero.
 
-    The sign handling is not decoration: a saturated hue leaves one HPE channel
-    negative, and raising a negative to 0.42 is a domain error.
+    No sRGB colour leaves an HPE channel negative. The sign handling keeps an
+    out-of-gamut input from a domain error, since a negative has no real 0.42
+    power.
     """
     out = []
     for x in rgb:
@@ -865,8 +866,9 @@ def _cvd_detail(a: str, b: str, d: float, kind: str, at: str,
     return (f"worst {a} vs {b} dE {_shown(d, CVD_TARGET)} ({kind} at severity {at}) - "
             f"tritan {tritan:.1f}"
             + ("" if d >= CVD_TARGET or not fix
-               else "  [FIX] label the series directly, or separate them "
-                    "by gap or texture, or move one of the pair"))
+               else "  [FIX] move one of the pair. A direct label, a gap or a "
+                    "texture also separates them, but this row reads hex codes "
+                    "and cannot see one"))
 
 
 def _normal_detail(a: str, b: str, d: float) -> str:
@@ -1032,7 +1034,8 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     rows.append(("Contrast vs surface", "warn" if low else True,
                  f"all >= {CONTRAST_MIN}:1" if not low
                  else f"under {CONTRAST_MIN}:1: {low}  [FIX] give each a "
-                 "visible direct label"))
+                 "visible direct label. This row reads hex codes, so it "
+                 "warns either way"))
 
     ok = all(r[1] is True for r in rows if r[1] != "warn")
     return ok, rows

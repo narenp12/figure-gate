@@ -48,7 +48,7 @@ legend.fontsize:    9.5
 
 # --- series color -----------------------------------------------------------
 # Okabe-Ito, canonical order, six slots. Without this line a figure falls back
-# to matplotlib's `tab10`, whose orange and green measure dE 1.4 under
+# to matplotlib's `tab10`, whose orange and green measure dE 1.6 under
 # protanopia.
 #
 # Two slots are held out. Yellow #F0E442 is 1.32:1 on white and vanishes as a

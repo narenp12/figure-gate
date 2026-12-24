@@ -917,6 +917,20 @@ def test_a_ramp_of_one_step_has_no_steps_to_be_uneven():
     assert detail == (True, "single step")
 
 
+def test_no_srgb_colour_leaves_a_cone_channel_negative():
+    """The step into `_post_adapt` is linear in the colour, so the eight
+    corners of the cube bound every colour in it."""
+    seen = []
+    with pytest.MonkeyPatch.context() as mp:
+        real = cp._post_adapt
+        mp.setattr(cp, "_post_adapt", lambda v, f: seen.append(min(v)) or real(v, f))
+        for r in (0, 1):
+            for g in (0, 1):
+                for b in (0, 1):
+                    cp.linear_to_cam02ucs((r, g, b))
+    assert len(seen) == 8 and min(seen) > -1e-9, seen
+
+
 def test_no_failing_value_prints_as_the_limit_it_misses():
     """15 of 2,380 failing pairs printed dE 10.5 against a target of 10.5, and
     8 of 2,003 printed 21.0 against 21."""

@@ -122,7 +122,7 @@ Style sheets set a figure's defaults before it is drawn:
 [SciencePlots](https://github.com/garrettj403/SciencePlots) and LovelyPlots for
 journal looks, [tueplots](https://github.com/pnkraemer/tueplots) and mpl_sizes
 for conference page sizes. Accessibility tools work from the finished chart:
-[matplotalt](https://github.com/KaiNylund/matplotalt) generates alt text, and
+[matplotalt](https://github.com/make4all/matplotalt) generates alt text, and
 [Chart4Blind](https://github.com/moured/chart4blind_code) converts a chart image
 into an accessible one. None of them reports which requirements a built figure
 fails.

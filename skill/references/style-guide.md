@@ -306,7 +306,8 @@ in lightness and was never meant to be.
 
 `RdBu` is ColorBrewer, colorblind-safe, and in matplotlib. Its midpoint is
 `#f6f7f7`{ .sw style="--c:#f6f7f7" }. Never put a hue at the midpoint, and never
-use two cool poles.
+use two cool poles. Moreland (2009) also passes the map through an unsaturated
+colour.
 
 **Take discrete levels from inside the ends, the way viridis is windowed.** Its
 ends as shipped are `#67001f`{ .sw style="--c:#67001f" } and
@@ -386,7 +387,9 @@ between 0.4 and 27 sorts them the same way.
 
 Everything else is `misc`, and `misc` is the only outcome that fails. `jet`,
 `rainbow`, `hsv`, and `gist_ncar` land there. A reader cannot order two values in
-any of them, and ordering is what a colormap is for.
+any of them, and ordering is what a colormap is for. Such maps remain
+prevalent in science (Crameri et al., 2020). cividis is one built the other way,
+optimised for deuteranomaly (Nuñez et al., 2018).
 
 The thresholds are empirical, measured across matplotlib's registry against
 `cmasher.get_cmap_type()` as an oracle. The margins, the three adjudicated
@@ -859,6 +862,11 @@ repeatedly, come from this literature. The thresholds are this project's.
   https://doi.org/10.1002/(SICI)1520-6378(199908)24:4%3C243::AID-COL5%3E3.0.CO;2-3.
   The simulation `simulate` applies for protanopia and deuteranopia, without the
   paper's gamut compression. The paper reports no test with dichromat observers.
+- Brettel, H., Viénot, F. & Mollon, J. D. (1997). Computerized simulation of
+  color appearance for dichromats. *Journal of the Optical Society of America A*
+  14(10), 2647-2655. doi:10.1364/JOSAA.14.002647. The simulation `simulate`
+  applies for tritanopia, anchored at 485 and 660 nm. No tritanopic subject
+  tested it.
 - Luo, M. R., Cui, G. & Li, C. (2006). Uniform colour spaces based on CIECAM02
   colour appearance model. *Color Research & Application* 31(4), 320-330.
   doi:10.1002/col.20227. CAM02-UCS, the space the separation floors are

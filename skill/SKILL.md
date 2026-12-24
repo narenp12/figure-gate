@@ -405,7 +405,7 @@ always know what you wrote in the document.
 
 **Skip the measuring when the venue is a known one.** `audit(fig,
 venue="neurips")` measures against that class file's `\textwidth`, and
-`python check_figure.py --venues` lists what it knows, eighteen of them. A
+`python check_figure.py --venues` lists what it knows, twenty-one of them. A
 project that wrote its venue in a configuration file need not pass it per call.
 Verify against
 `\the\textwidth` in your own document before trusting one for anything that

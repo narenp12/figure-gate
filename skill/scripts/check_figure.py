@@ -2893,6 +2893,8 @@ def check_overplotting(fig: Figure) -> tuple[bool | str, str]:
     bad = []
     for i, ax in enumerate(_all_axes(fig)):
         for j, coll in enumerate(ax.collections):
+            if not coll.get_visible():
+                continue
             try:
                 offsets = coll.get_offsets()
             except Exception:
@@ -3402,8 +3404,8 @@ def check_type_size(fig: Figure, r: Any, scale: float | None = None,
             "x-height of 0.2 degrees, 4pt at 40cm")
     if placed_frac < PLACED_FRAC_WARN:
         warnings.append(f"placed at {placed_frac:.0%} of content width"
-                        " — labels may be too small to read; author at the"
-                        " width it ships at")
+                        " — labels may be too small to read  [FIX] author at"
+                        " the width it ships at")
     if warnings:
         return "warn", "; ".join([detail] + warnings)
     return True, detail
@@ -4902,11 +4904,13 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
     bad = []
     for i, ax in enumerate(_all_axes(fig)):
         if any(isinstance(p, Wedge) for p in ax.patches):
-            bad.append(f"ax{i} pie/donut: angle and area are the two tasks the "
-                       "eye judges worst - a dot plot or a bar reads as position")
+            bad.append(f"ax{i} pie/donut  [FIX] draw a dot plot or a bar chart"
+                       "  [WHY] both are read as position, which is judged more "
+                       "accurately than angle or area")
         if hasattr(ax, "get_zlim"):
-            bad.append(f"ax{i} 3D: perspective makes the encoding unreadable and "
-                       "occludes data - facet or use color for the third variable")
+            bad.append(f"ax{i} 3D  [FIX] facet, or use color for the third "
+                       "variable  [WHY] perspective distorts the encoding and "
+                       "hides data")
         bars: dict[str, list[Any]] = {}
         for con in getattr(ax, "containers", []):
             if isinstance(con, BarContainer):
@@ -5526,7 +5530,7 @@ def _is_dashed_linestyle(ls: Any) -> bool:
 
 
 def _negative_levels_are_dashed(cs: Any) -> bool:
-    """Whether a ContourSet ships its negative levels dashed.
+    """Whether matplotlib dashed a ContourSet's negative levels by default.
 
     Asked of the strokes the set actually drew — `get_linestyle()` returns one
     (offset, dashes) per level, and a `dashes` of None is solid — rather than
@@ -5544,6 +5548,10 @@ def _negative_levels_are_dashed(cs: Any) -> bool:
         return False
     negative = [i for i, lv in enumerate(levels) if lv < 0]
     if not negative:
+        return False
+    # `linestyles` holds what the caller passed. Dashes the author asked for
+    # are not matplotlib's default.
+    if getattr(cs, "linestyles", None) is not None:
         return False
 
     try:
@@ -6055,12 +6063,24 @@ def _banking_segments(ax: Axes) -> np.ndarray | None:
         # Through the line's own transform, as `_polyline_px` reads it. A
         # non-finite vertex is a gap in the stroke, so segments are taken
         # within each finite run and never across one.
+        # A log or logit axis clips a value it cannot place to a far-off
+        # number, which reads as a stroke of thousands of inches.
+        carries = line.get_transform().contains_branch_seperately(ax.transData)
+        xy = xy.copy()
+        for k, (on, axis) in enumerate(zip(carries, (ax.xaxis, ax.yaxis))):
+            kind = axis.get_scale()
+            if on and kind in ("log", "logit"):
+                xy[xy[:, k] <= 0, k] = np.nan
+            if on and kind == "logit":
+                xy[xy[:, k] >= 1, k] = np.nan
         pts = line.get_transform().transform(xy)
         finite = np.isfinite(pts).all(axis=1)
         if finite.sum() < BANKING_MIN_POINTS:
             continue
         d = np.diff(pts, axis=0)[finite[1:] & finite[:-1]]
-        if not len(d) or not (np.all(d[:, 0] > 0) or np.all(d[:, 0] < 0)):
+        # A repeated x is a step in the curve, and is kept.
+        if not len(d) or not d[:, 0].any() or not (
+                np.all(d[:, 0] >= 0) or np.all(d[:, 0] <= 0)):
             continue
         d = np.abs(d)
         if np.ptp(pts[finite, 1]) < line.get_linewidth() * ax.figure.dpi / 72:

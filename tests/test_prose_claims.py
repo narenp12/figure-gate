@@ -1872,6 +1872,20 @@ EXTERNAL_CLAIMS = {
                  "deuteranopic vision, which are the most severe cases of "
                  "colour deficiency.",
     },
+    "the tritan simulation": {
+        "document": "style-guide.md",
+        "anchor": "The simulation `simulate` applies for tritanopia, anchored "
+                  "at 485 and 660 nm. No tritanopic subject tested it.",
+        "source": "Brettel, Viénot & Mollon, JOSA A 14(10), 2647-2655, 1997, "
+                  "abstract and searched passages read from the PDF on "
+                  "Mollon's laboratory site, not the full text",
+        "doi": "10.1364/JOSAA.14.002647",
+        "verified": "2026-12-23",
+        "quote": "These monochromatic stimuli were a yellow of 575 nm and a "
+                 "blue of 475 nm for the protan and deutan simulations, and a "
+                 "red of 660 nm and a blue-green of 485 nm for the tritan "
+                 "simulation. ... A tritanopic subject was not available.",
+    },
     "CAM02-UCS fitted to small and large differences": {
         "document": "style-guide.md",
         "anchor": "Luo, Cui and Li (2006) fitted to small and large colour "
@@ -2882,6 +2896,22 @@ def test_test_docstrings_count_the_gallery_it_has(path, pattern):
     assert words.get(stated.group(1).lower()) == _gallery_builder_count(), (
         f"{path} says {stated.group(1)} figures; gallery.py builds "
         f"{_gallery_builder_count()}")
+
+
+def test_the_skill_counts_the_venues_the_table_has():
+    """It said eighteen while the table held 21."""
+    text = " ".join(document("SKILL.md").read_text(encoding="utf-8").split())
+    stated = re.search(r"lists what it knows, ([\w-]+) of them", text)
+    assert {"twenty-one": 21}[stated.group(1)] == len(cf.VENUE_WIDTH_PT)
+
+
+def test_the_style_sheet_quotes_the_measured_tab10_distance():
+    """It said 1.4. The guides said 1.6."""
+    text = (SKILL / "assets" / "figure.mplstyle").read_text(encoding="utf-8")
+    stated = re.search(r"orange and green measure dE ([\d.]+)", text)
+    pair = cp.pair_separation("#ff7f0e", "#2ca02c")
+    assert pair["cvd_kind"] == "protan"
+    assert stated.group(1) == f"{pair['cvd']:.1f}"
 
 
 # The severity sweep's result is quoted in the guide and above `MACHADO` in

@@ -408,6 +408,15 @@ behind a threshold this project enforces.
 - `check_text_readability` and `check_palette`: a failing value is printed rounded
   away from its limit.
 - `check_form`: an axis that starts within float noise of zero starts at zero.
+- `check_banking`: a value a log or logit axis cannot place is a gap, and a line
+  with a repeated x is read.
+- `check_overplotting`: a hidden scatter is skipped.
+- `check_contour_dash`: dashes passed as `linestyles` are not reported.
+- The pie and 3D cases of `check_form`, and the `placed_frac` warning of
+  `check_type_size`, carry a `[FIX]`.
+- `check_palette`: the CVD and contrast fixes say that a direct label does not
+  clear the row.
+- `style-guide.md` lists Brettel, Viénot & Mollon (1997).
 - `check_identity_channel`: text passes the row only when it names the series, or
   when there are as many unmatched texts as unnamed series. The message says "by
   hue alone" only when no dash, marker, mark type or hatch differs.
@@ -469,6 +478,11 @@ sat at other heights than the numbered ones of (a).
 "Cut words" could not clear `Type size`, which reads size and not length. Casing
 of width 0 passed a label on black. `#777777` on white failed as "4.5:1 (text
 needs 4.5:1)". `set_ylim(0.1 + 0.2 - 0.3, 4)` failed `Form` at 5.6e-17.
+
+Two zeros in a curve on a log axis made `Banking` ask for a panel 368x wider,
+where NaN in their place gave 1.6x. One repeated x dropped a line that needed
+40x. `Contour dash` called an author's own dashes automatic, and its fix removed
+them.
 
 The guides were read against their sources again. Cleveland and McGill (1984)
 "hypothesize" their ordering and read bars on one baseline by position, so it
