@@ -2890,6 +2890,62 @@ def test_a_bar_marker_gains_the_stroke_across_and_not_along():
     assert (round(w, 6), round(h, 6)) == (2.0, 5.0)
 
 
+def _inked_box_pt(spell, marker, stroke, size=6.0, dpi=1200):
+    """The box of one unsnapped mark's ink, in points, off the render."""
+    import numpy as np
+    fig = plt.figure(figsize=(0.4, 0.4), dpi=dpi)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.axis("off")
+    ax.set(xlim=(-1, 1), ylim=(-1, 1))
+    if spell == "plot":
+        mark, = ax.plot([0], [0], marker=marker, ms=size, mew=stroke,
+                        ls="none", mfc="k", mec="k")
+    else:
+        mark = ax.scatter([0], [0], s=size ** 2, marker=marker, lw=stroke,
+                          color="k")
+    mark.set_snap(False)
+    fig.canvas.draw()
+    ink = np.asarray(fig.canvas.buffer_rgba())[..., 0] < 255
+    if spell == "plot":
+        said = cf.marker_extent_pt(mark, dpi)
+    else:
+        said = tuple(cf._scatter_box_pt(mark, mark.get_paths()[0],
+                                        np.array([size]))[0])
+    plt.close(fig)
+    drawn = [(np.ptp(np.flatnonzero(ink.any(axis=a))) + 1) * 72 / dpi
+             for a in (0, 1)]
+    return said, drawn
+
+
+@pytest.mark.parametrize("stroke", [1.0, 2.0])
+@pytest.mark.parametrize("marker", ["o", "s", "^", "v", "<", ">", "D", "d", "*",
+                                    "p", "h", "8", "P", "X", "+", "x", "|",
+                                    "_", "1", "."])
+@pytest.mark.parametrize("spell", ["plot", "scatter"])
+def test_a_stroked_mark_is_as_large_as_the_render_draws_it(spell, marker,
+                                                           stroke):
+    """One stroke width was added to every shape. At 1pt that was 0.6pt short
+    on `"^"`, whose mitred corners reach further, and 0.9pt over on `"+"`,
+    whose butt caps do not. Any inked pixel counts, so three pixels of slack."""
+    said, drawn = _inked_box_pt(spell, marker, stroke)
+    assert said == pytest.approx(drawn, abs=3 * 72 / 1200)
+
+
+@pytest.mark.parametrize("ratio", [3.8, 4.2])
+def test_a_spike_past_the_miter_limit_is_drawn_as_a_bevel(ratio):
+    """Agg draws a miter up to 4 half-widths long and bevels a longer one.
+    `ratio` is the miter's length in half-widths, set by the spike's angle."""
+    import numpy as np
+    from matplotlib.markers import MarkerStyle
+    from matplotlib.path import Path
+    half_angle = np.arcsin(1 / ratio)
+    x = np.tan(half_angle)
+    spike = Path([(-x, -0.5), (0, 0.5), (x, -0.5), (-x, -0.5)], closed=True)
+    said, drawn = _inked_box_pt(
+        "plot", MarkerStyle(spike, joinstyle="miter"), 1.0)
+    assert said == pytest.approx(drawn, abs=3 * 72 / 1200)
+
+
 def test_an_edge_that_is_not_drawn_widens_nothing():
     """`figure.mplstyle` ships `lines.markeredgewidth: 0.0`, and a width of
     zero or a transparent edge colour is the artist declining to stroke."""

@@ -2363,12 +2363,10 @@ def marker_extent_pt(line: Any, dpi: float,
     "o"  mew 2  +2.08 across  +2.08 down     "|"  mew 2  +2.04 across  +0.16 down
     ```
 
-    One rule covers both: **the stroke widens an axis exactly when the path has
-    extent in the other one.** A disc has extent in both, so both grow. A bar
-    marker is a segment with extent in one, so it grows across the stroke and
-    not along it. That subsumes the older special case, which returned the
-    stroke as a fallback for an axis of zero extent and arrived at the same
-    number by a narrower argument.
+    `_stroke_growth` reads that off the path with the marker's own join and cap.
+    A disc and a square grow by the full stroke on both axes, a bar marker
+    across the stroke only. `"^"` and `"D"` have mitred corners that reach
+    further, and `"*"`, `"x"` and `"+"` grow by less.
 
     Counting it is what makes this agree with the render rather than with
     `scatter_diameter_pt`. The two were once left to under-report together on
@@ -2403,12 +2401,90 @@ def marker_extent_pt(line: Any, dpi: float,
         one_pixel = 72.0 / dpi
         return one_pixel, one_pixel
     style = MarkerStyle(marker)
-    box = style.get_path().transformed(style.get_transform()).get_extents()
-    size = float(line.get_markersize())
+    path = style.get_path().transformed(
+        style.get_transform().scale(float(line.get_markersize())))
+    box = path.get_extents()
     stroke = marker_stroke_pt(line) if stroked else 0.0
-    width, height = box.width * size, box.height * size
-    return (width + (stroke if height else 0.0),
-            height + (stroke if width else 0.0))
+    dx, dy = _stroke_growth(path, stroke, style.get_joinstyle(),
+                            style.get_capstyle())
+    return float(box.width) + dx, float(box.height) + dy
+
+
+def _stroke_growth(path: Any, stroke: float, join: str | None = None,
+                   cap: str | None = None) -> tuple[float, float]:
+    """How much wider and taller a path's box gets once `stroke` is drawn on it.
+
+    `path` and `stroke` share one unit. `join` and `cap` are matplotlib's
+    styles; None is what a `Collection` draws with, round joins and butt caps.
+    A miter longer than Agg's limit of 4 half-widths is drawn as a bevel.
+    """
+    import numpy as np
+    from matplotlib.transforms import Affine2D
+
+    if stroke <= 0.0:
+        return 0.0, 0.0
+    join = getattr(join, "value", join) or "round"
+    cap = getattr(cap, "value", cap) or "butt"
+    half, fine = stroke / 2.0, 100.0       # `to_polygons` flattens for pixels
+    bare, inked = [], []
+    for poly in path.to_polygons(Affine2D().scale(fine), closed_only=False):
+        p = np.asarray(poly, dtype=float) / fine
+        p = p[np.r_[True, np.hypot(*np.diff(p, axis=0).T) > 1e-9]]
+        if len(p) < 2:
+            continue
+        closed = len(p) > 2 and np.allclose(p[0], p[-1])
+        step = np.diff(p, axis=0)
+        along = step / np.hypot(*step.T)[:, None]
+        out = np.c_[-along[:, 1], along[:, 0]] * half
+        bare.append(p)
+        inked += [p[:-1] + out, p[:-1] - out, p[1:] + out, p[1:] - out]
+        corner = p[:-1] if closed else p[1:-1]
+        before = np.roll(along, 1, axis=0) if closed else along[:-1]
+        after = along if closed else along[1:]
+        disc = np.array([[half, 0], [-half, 0], [0, half], [0, -half]])
+        if join == "round":
+            inked += [corner + d for d in disc]
+        elif join == "miter":
+            # The tip lies off the outside of the turn, along the bisector.
+            shared = 1.0 + (before * after).sum(axis=1)
+            sharp = np.sqrt(2.0 / np.maximum(shared, 1e-12)) <= 4.0
+            tip = (before - after)[sharp] * half
+            turn = np.abs(before[:, 0] * after[:, 1]
+                          - before[:, 1] * after[:, 0])[sharp]
+            bent = turn > 1e-9
+            inked.append(corner[sharp][bent] + tip[bent] / turn[bent, None])
+        if not closed and cap == "round":
+            inked += [end + disc for end in (p[0], p[-1])]
+        elif not closed and cap == "projecting":
+            inked += [np.array([p[0] - along[0] * half + s * out[0],
+                                p[-1] + along[-1] * half + s * out[-1]])
+                      for s in (1, -1)]
+    if not bare:
+        return 0.0, 0.0
+    grown = np.ptp(np.vstack(inked), axis=0) - np.ptp(np.vstack(bare), axis=0)
+    return float(grown[0]), float(grown[1])
+
+
+def _scatter_box_pt(coll: Any, path: Any, diameter: np.ndarray) -> np.ndarray:
+    """The width and height in points a scatter draws `path` at, one row per
+    `diameter`, edge stroke included.
+
+    The growth is measured once per 0.1pt of diameter. It depends on the size
+    only where the stroke is wide against the mark, as on a small `"+"`.
+    """
+    import numpy as np
+    from matplotlib.transforms import Affine2D
+
+    if not len(path.vertices):
+        return np.repeat(diameter[:, None], 2, axis=1)
+    stroke = collection_stroke_pt(coll)
+    box = path.get_extents()
+    steps, which = np.unique(np.round(diameter, 1), return_inverse=True)
+    grown = np.array([
+        _stroke_growth(path.transformed(Affine2D().scale(float(d))), stroke,
+                       coll.get_joinstyle(), coll.get_capstyle())
+        for d in steps])
+    return diameter[:, None] * [box.width, box.height] + grown[which.ravel()]
 
 
 def marker_stroke_pt(line: Any) -> float:
@@ -2495,14 +2571,12 @@ def _no_marker(marker: Any) -> bool:
                               and marker.strip().lower() in ("", "none"))
 
 
-def _marker_path_extent(coll: Any, short: bool = False) -> float:
-    """The long side of a scatter's marker path, in units of `sqrt(s)`, or the
-    short side with `short`.
+def _marker_path_extent(coll: Any) -> float:
+    """The long side of a scatter's marker path, in units of `sqrt(s)`.
 
     `scatter` keeps the marker path already through `MarkerStyle.get_transform`,
-    so `"."` carries its half scale here as it does for `plot`. `"o"` is 1.0,
-    and `"|"` is 0.0 on its short side: its width is the stroke. A collection
-    with no single marker path counts as 1.0, as before.
+    so `"."` carries its half scale here as it does for `plot`. `"o"` is 1.0.
+    A collection with no single marker path counts as 1.0, as before.
     """
     from matplotlib.collections import PathCollection
     paths = coll.get_paths() if isinstance(coll, PathCollection) else []
@@ -2511,7 +2585,7 @@ def _marker_path_extent(coll: Any, short: bool = False) -> float:
     box = paths[0].get_extents()
     if not (box.width or box.height):
         return 1.0
-    return float((min if short else max)(box.width, box.height))
+    return float(max(box.width, box.height))
 
 
 @_measured
@@ -2942,8 +3016,12 @@ def check_overplotting(fig: Figure) -> tuple[bool | str, str]:
             if sizes.size != n:
                 sizes = np.resize(sizes, n)
             # The narrower side, as for `plot` markers below.
-            drawn = (_marker_path_extent(coll, short=True)
-                     * scatter_diameter_pt(sizes) + collection_stroke_pt(coll))
+            diameter = np.sqrt(sizes)
+            paths = coll.get_paths()
+            if len(paths) == 1:
+                drawn = _scatter_box_pt(coll, paths[0], diameter).min(axis=1)
+            else:
+                drawn = diameter + collection_stroke_pt(coll)
             radius_px = drawn / 2.0 * dpi / 72.0
 
             frac = _contact_fraction(xy, radius_px, cKDTree)
@@ -5833,7 +5911,7 @@ def _marks_rim(artist: Any, ax: Axes) -> Any:
     Sixteen points on an ellipse of the drawn mark's half width and half
     height, edge stroke included, kept where Agg draws. A line's marks are
     sized by `marker_extent_pt`; a scatter's path at `sqrt(s)` is widened by
-    `collection_stroke_pt` the same way. Read at the centres, the ground was
+    `_scatter_box_pt` the same way. Read at the centres, the ground was
     what lay under the faces: a line drawn by its own `plot` along a scatter was the
     ground for its marks whatever its width, and one `'o-'` line's own stroke
     never was. Read here, a line under its own marks is their ground once it
@@ -5860,11 +5938,11 @@ def _marks_rim(artist: Any, ax: Axes) -> Any:
         px = np.asarray(artist.get_offset_transform().transform(offsets),
                         dtype=float)
         # matplotlib cycles paths and sizes over the offsets.
-        side = np.array([[e.width, e.height]
-                         for e in (p.get_extents() for p in paths)])
-        n = np.arange(len(px))
-        drawn = np.sqrt(sizes[n % len(sizes)])[:, None] * side[n % len(side)]
-        drawn = drawn + collection_stroke_pt(artist) * (drawn[:, ::-1] > 0)
+        diameter = np.sqrt(np.resize(sizes, len(px)))
+        drawn = np.empty((len(px), 2))
+        for i, path in enumerate(paths[:len(px)]):
+            drawn[i::len(paths)] = _scatter_box_pt(artist, path,
+                                                   diameter[i::len(paths)])
         rows = np.c_[px, drawn * k / 2][np.isfinite(px).all(axis=1)]
     rows = _drawn_rows(rows, artist, ax)
     if not len(rows):

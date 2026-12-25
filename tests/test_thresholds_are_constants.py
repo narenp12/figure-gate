@@ -123,6 +123,17 @@ NOT_A_THRESHOLD = {
         "the golden-section search's stopping width on log(a), as the "
         "two-means tolerance above is the split's. It decides when the "
         "search stops, not whether a panel passes",
+    ("check_figure.py", "_stroke_growth",
+     "np.hypot(*np.diff(p, axis=0).T) > 1e-09"):
+        "a repeated vertex, up to rounding: a segment of no length has no "
+        "direction to offset",
+    ("check_figure.py", "_stroke_growth",
+     "np.sqrt(2.0 / np.maximum(shared, 1e-12)) <= 4.0"):
+        "Agg's miter limit, which matplotlib leaves at its default. The "
+        "renderer's number, held by "
+        "`test_a_spike_past_the_miter_limit_is_drawn_as_a_bevel`",
+    ("check_figure.py", "_stroke_growth", "turn > 1e-09"):
+        "a straight join, up to rounding: it has no outside for a tip",
 }
 
 

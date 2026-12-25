@@ -467,6 +467,9 @@ behind a threshold this project enforces.
   `diverging`. It was `misc`, which fails `Colormap kind`.
 - Every row that reads a legend finds one added with `ax.add_artist`.
   `Label attribution` failed its entries as direct labels.
+- `marker_extent_pt`, `check_overplotting` and the ground read round a mark: the
+  edge stroke is measured with the marker's joins and caps. One stroke width was
+  added to every shape.
 
 #### Removed
 
@@ -1084,6 +1087,11 @@ would pass. No whole map in matplotlib's registry changes kind. A cut of
 **A second legend hides the first.** `ax.get_legend()` returns the last one
 made, so a legend kept with `ax.add_artist(ax.legend(...))` was not one to any
 row.
+
+**Marker outlines were one size for every shape.** At a 1pt edge `"^"` measured
+0.6pt narrow and `"+"` 0.9pt wide against the render. On 840 random clouds of 40
+to 259 marks, 47 `Overplotting` verdicts change: 43 `+`, `x` and `*` clouds stop
+warning, and four `^` and `D` clouds start. No example figure changes.
 
 ## 0.10.0 — 2026-09-30
 
