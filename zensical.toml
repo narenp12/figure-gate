@@ -185,8 +185,9 @@ permalink = true
 # else loses an entry to this.
 toc_depth = "2-3"
 [project.markdown_extensions.pymdownx.details]
+# No `anchor_linenums`: it puts an empty, focusable link on every code line, 165
+# of the tutorial's first 260 tab stops.
 [project.markdown_extensions.pymdownx.highlight]
-anchor_linenums = true
 [project.markdown_extensions.pymdownx.superfences]
 # design.md's flow diagram. `fence_code_format` keeps the fence's text in a
 # `.mermaid` div for the bundle's own renderer (loaded with the pinned CDN

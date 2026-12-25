@@ -459,6 +459,7 @@ behind a threshold this project enforces.
   area; `survival` prints numbers at risk and limits "above the control" to
   after the first week; `trendmap` tests against a positive standard error;
   `dose_response` draws least-squares fits.
+- `zensical.toml`: `anchor_linenums` is off.
 
 #### Removed
 
@@ -1062,6 +1063,9 @@ functions that generated the points. The interval band had no level, mark area
 had no key, and the treated arm starts below the control. Every number in those
 descriptions resolved, so `tests/test_alt_text_numbers.py` now tests the
 sentences too.
+
+**Line anchors took the keyboard.** `anchor_linenums` puts an empty link on
+every code line: 165 of the first 260 tab stops on the tutorial.
 
 ## 0.10.0 — 2026-09-30
 
