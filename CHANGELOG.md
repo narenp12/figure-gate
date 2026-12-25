@@ -115,6 +115,7 @@ behind a threshold this project enforces.
   `--resume`.
   `tests/test_misviz_sweep.py`.
 - `docs/design.md`: "Why there is no file route".
+- `check_palette.CMAP_CENTER_CHROMA_MAX = 0.10`.
 
 #### Changed
 
@@ -462,6 +463,8 @@ behind a threshold this project enforces.
   after the first week; `trendmap` tests against a positive standard error;
   `dose_response` draws least-squares fits.
 - `zensical.toml`: `anchor_linenums` is off.
+- `cmap_kind` and `cmap_kind_rgb`: a diverging map cut to unequal arms is
+  `diverging`. It was `misc`, which fails `Colormap kind`.
 
 #### Removed
 
@@ -1068,6 +1071,13 @@ sentences too.
 
 **Line anchors took the keyboard.** `anchor_linenums` puts an empty link on
 every code line: 165 of the first 260 tab stops on the tutorial.
+
+**A cut diverging map failed.** `cmap_kind` split a map at its middle sample, so
+`RdBu` from 0.3 to 1.0, cut to keep zero neutral on data from -2 to 5, read as
+two reversals. It now also tries the lightest and darkest samples, where the
+colour is near neutral. Without that ceiling `jet`, `cool`, `ocean` and `spring`
+would pass. No whole map in matplotlib's registry changes kind. A cut of
+`terrain`, `gist_earth` or `gist_stern` that turns once at a dull colour now passes too.
 
 ## 0.10.0 — 2026-09-30
 

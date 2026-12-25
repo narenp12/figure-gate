@@ -490,6 +490,48 @@ def test_the_window_the_style_guide_asks_for_is_sequential():
     assert cp.cmap_kind(windowed_samples("viridis", 0.05, 0.70)) == "sequential"
 
 
+@pytest.mark.parametrize("lo,hi", [(0.1, 1.0), (0.3, 1.0), (0.4, 1.0),
+                                   (0.0, 0.7)])
+@pytest.mark.parametrize("name", [
+    "RdBu", "RdYlBu", "RdYlGn", "Spectral", "coolwarm", "bwr", "seismic",
+    "PiYG", "PRGn", "BrBG", "PuOr", "RdGy"])
+def test_a_diverging_map_cut_to_unequal_arms_is_diverging(name, lo, hi):
+    """Data from -2 to 5 takes a map cut like this to keep zero neutral. The
+    split was at the middle sample only, so each one classified `misc`."""
+    np = pytest.importorskip("numpy")
+    colormaps = pytest.importorskip("matplotlib").colormaps
+    cut = [tuple(c) for c in colormaps[name](np.linspace(lo, hi, 256))[:, :3]]
+    assert cp.cmap_kind_rgb(cut) == "diverging"
+    assert cp.cmap_kind_rgb(cut[::-1]) == "diverging"
+
+
+def test_one_turn_at_a_saturated_colour_is_still_misc():
+    """These four turn once, away from the middle, as a cut diverging map does.
+    `CMAP_CENTER_CHROMA_MAX` sits between their turns and the named maps'."""
+    np = pytest.importorskip("numpy")
+    colormaps = pytest.importorskip("matplotlib").colormaps
+
+    def turn_chroma(name):
+        labs = [cp.linear_to_oklab(tuple(cp._srgb_to_linear(float(c))
+                                         for c in rgb[:3]))
+                for rgb in colormaps[name](np.linspace(0, 1, 256))]
+        ls = [lab[0] for lab in labs]
+        arms = [i for i in (ls.index(max(ls)), ls.index(min(ls)))
+                if 0 < i < 255 and all(
+                    cp._back_travel(arm) < cp.CMAP_BACKTRAVEL_MAX
+                    for arm in (ls[:i + 1], ls[i:]))]
+        return min(np.hypot(*labs[i][1:]) for i in arms)
+
+    for name in ("jet", "cool", "ocean", "spring"):
+        rgb = [tuple(c) for c in colormaps[name](np.linspace(0, 1, 256))[:, :3]]
+        assert cp.cmap_kind_rgb(rgb) == "misc", name
+    assert turn_chroma("ocean") == pytest.approx(0.141, abs=5e-4)
+    assert min(turn_chroma(n) for n in ("jet", "cool", "spring")) \
+        == pytest.approx(0.215, abs=5e-4)
+    assert max(turn_chroma(n) for n in ("Spectral", "RdYlGn", "RdYlBu")) \
+        == pytest.approx(0.082, abs=5e-4)
+
+
 def test_a_narrow_window_classifies_the_same_read_either_way():
     pytest.importorskip("matplotlib")
     samples = windowed_samples("Greys", 0.20, 0.35)

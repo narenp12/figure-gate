@@ -45,7 +45,8 @@ __all__ = [
     "MACHADO",
     "ANOMALOUS_SEVERITIES", "simulate_anomalous", "delta_e", "oklab_distance",
     "CMAP_SAMPLES", "CMAP_QUALITATIVE_N", "CMAP_SPAN_MIN",
-    "CMAP_BACKTRAVEL_MAX", "CMAP_WRAP_DE_MAX", "NOT_CONFIGURABLE",
+    "CMAP_BACKTRAVEL_MAX", "CMAP_WRAP_DE_MAX", "CMAP_CENTER_CHROMA_MAX",
+    "NOT_CONFIGURABLE",
     "cmap_back_travel", "cmap_kind",
     "cmap_back_travel_rgb", "cmap_kind_rgb", "CHROMA_MIN", "CVD_TARGET",
     "NORMAL_FLOOR", "CONTRAST_MIN", "ORDINAL_DL_MIN",
@@ -593,6 +594,12 @@ CMAP_BACKTRAVEL_MAX = 0.02  # backward lightness travel, as a fraction of the sp
 # diverging map, BrBG, wraps at 27.963. Any value between 0.4 and 27 sorts the
 # registry the same way, so the number is a placement, not a fit.
 CMAP_WRAP_DE_MAX = 1.0
+# The most OKLab chroma a colour may have and still be the neutral centre of a
+# diverging map cut to unequal arms. Placed in a gap measured on matplotlib
+# 3.11.1: its named diverging maps peak at 0.082 (Spectral, RdYlGn), and the
+# whole maps that turn once away from the middle, which are not diverging, start
+# at 0.141 (ocean), then jet, cool and spring at 0.215 to 0.281.
+CMAP_CENTER_CHROMA_MAX = 0.10
 
 # Uppercase numbers here that are not thresholds, and the reason each is not.
 # `check_figure.load_config` reads this through the sibling import and refuses a
@@ -645,9 +652,12 @@ def cmap_kind(samples: Sequence[str]) -> str:
     """Classify hex samples as `qualitative`, `sequential`, `diverging`,
     `cyclic` or `misc`.
 
-    `misc` is the failure: the lightness reverses, or its span is flat, or its
-    halves are monotone and its ends match neither cyclic nor diverging. A
-    colormap in that state encodes nothing the reader can order.
+    `misc` is the failure: the lightness span is flat, or the lightness turns
+    more than once, or it turns once away from the middle at a saturated
+    colour. A colormap in that state encodes nothing the reader can order.
+
+    A diverging map cut to unequal arms (`RdBu` from 0.3 to 1.0) turns away
+    from the middle at its neutral centre, and is read as diverging.
 
     Fewer than `CMAP_QUALITATIVE_N = 40` samples is read as a set of category
     colours rather than a ramp, and gated on separation instead.
@@ -659,10 +669,16 @@ def cmap_kind(samples: Sequence[str]) -> str:
         One of `"qualitative"`, `"sequential"`, `"diverging"`, `"cyclic"` or
         `"misc"`.
     """
-    if len(samples) < CMAP_QUALITATIVE_N:
+    return _kind([hex_to_linear(h) for h in samples])
+
+
+def _kind(linear: Sequence[tuple[float, float, float]]) -> str:
+    """`cmap_kind` on linear-light samples."""
+    if len(linear) < CMAP_QUALITATIVE_N:
         return "qualitative"
 
-    ls = [linear_to_oklab(hex_to_linear(h))[0] for h in samples]
+    labs = [linear_to_oklab(rgb) for rgb in linear]
+    ls = [lab[0] for lab in labs]
 
     if max(ls) - min(ls) < CMAP_SPAN_MIN:
         return "misc"
@@ -670,10 +686,14 @@ def cmap_kind(samples: Sequence[str]) -> str:
     if _back_travel(ls) < CMAP_BACKTRAVEL_MAX:
         return "sequential"
 
-    half = len(ls) // 2
-    if (_back_travel(ls[:half + 1]) < CMAP_BACKTRAVEL_MAX
-            and _back_travel(ls[half:]) < CMAP_BACKTRAVEL_MAX):
-        wrap = delta_e(hex_to_linear(samples[0]), hex_to_linear(samples[-1]))
+    # The middle sample first, then the lightest and the darkest: a diverging
+    # map cut to unequal arms turns there instead.
+    turns = [len(ls) // 2]
+    turns += [i for i in (ls.index(max(ls)), ls.index(min(ls)))
+              if math.hypot(labs[i][1], labs[i][2]) < CMAP_CENTER_CHROMA_MAX]
+    if any(_back_travel(ls[:i + 1]) < CMAP_BACKTRAVEL_MAX
+           and _back_travel(ls[i:]) < CMAP_BACKTRAVEL_MAX for i in turns):
+        wrap = delta_e(linear[0], linear[-1])
         return "cyclic" if wrap < CMAP_WRAP_DE_MAX else "diverging"
 
     return "misc"
@@ -704,21 +724,8 @@ def cmap_back_travel_rgb(samples: Sequence[tuple[float, float, float]]) -> float
 
 def cmap_kind_rgb(samples: Sequence[tuple[float, float, float]]) -> str:
     """`cmap_kind` on float sRGB. See `cmap_back_travel_rgb` for why."""
-    if len(samples) < CMAP_QUALITATIVE_N:
-        return "qualitative"
-    ls = [_lightness_rgb(s) for s in samples]
-    if max(ls) - min(ls) < CMAP_SPAN_MIN:
-        return "misc"
-    if _back_travel(ls) < CMAP_BACKTRAVEL_MAX:
-        return "sequential"
-    half = len(ls) // 2
-    if (_back_travel(ls[:half + 1]) < CMAP_BACKTRAVEL_MAX
-            and _back_travel(ls[half:]) < CMAP_BACKTRAVEL_MAX):
-        first = tuple(_srgb_to_linear(float(c)) for c in samples[0])
-        last = tuple(_srgb_to_linear(float(c)) for c in samples[-1])
-        wrap = delta_e(first, last)
-        return "cyclic" if wrap < CMAP_WRAP_DE_MAX else "diverging"
-    return "misc"
+    return _kind([(_srgb_to_linear(float(r)), _srgb_to_linear(float(g)),
+                   _srgb_to_linear(float(b))) for r, g, b in samples])
 
 
 # --- gates ------------------------------------------------------------------

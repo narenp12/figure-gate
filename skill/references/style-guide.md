@@ -372,7 +372,7 @@ constant below is defined and where the OKLab conversion and the lightness
 reading happen. The split is the porting story: the kind measure travels with
 the stdlib-only module.
 
-The measure works in three steps:
+The measure works in four steps:
 
 - Anything under `CMAP_QUALITATIVE_N = 40` levels is qualitative, and goes to
   the categorical gates instead.
@@ -383,6 +383,10 @@ The measure works in three steps:
   `CMAP_BACKTRAVEL_MAX = 0.02` over the whole map is sequential. Under it over
   both halves is diverging, or cyclic when the two ends are within
   `CMAP_WRAP_DE_MAX = 1.0` of each other in CAM02-UCS ΔE, about 2 CIELAB.
+- A diverging map cut to unequal arms turns at its neutral centre instead of the
+  middle. The two arms are then measured from the lightest or darkest colour, if
+  its OKLab chroma is under `CMAP_CENTER_CHROMA_MAX = 0.10`. `RdBu` cut to 0.3
+  through 1.0 is diverging.
 
 The 18 maps in the registry that reach that last branch wrap at 0.000 and 0.376,
 the two twilights, or at 27.963 and above, everything diverging. Any threshold
