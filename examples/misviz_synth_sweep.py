@@ -86,6 +86,17 @@ NONE = "none"
 OUTCOMES = ("fail", "warn", "pass", "nothing", "did_not_run", "gate_raised")
 
 
+def judged(label: str, c: Counter) -> int:
+    """The charts a fire rate is over: those where the row gave an answer.
+
+    A row that did not run or raised gave none. A row that found nothing to
+    read missed the defect on a chart that carries one, and had no chance to
+    fire wrongly on a chart that carries none.
+    """
+    answered = c["fail"] + c["warn"] + c["pass"]
+    return answered if label == NONE else answered + c["nothing"]
+
+
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """The 95% Wilson interval for k of n."""
     if n == 0:
@@ -244,8 +255,10 @@ def summarise(results: list[dict]) -> dict:
                     counts[(label, chart, row)][result] += 1
     table = []
     for (label, chart, row), c in sorted(counts.items()):
-        low, high = wilson(c["fail"], c["n"])
+        of = judged(label, c)
+        low, high = wilson(c["fail"], of)
         table.append({"label": label, "chart_type": chart, "row": row, "n": c["n"],
+                      "judged": of,
                       **{k: c[k] for k in OUTCOMES},
                       "fail_ci95": [round(low, 3), round(high, 3)],
                       "designed": (label, chart, row) in DESIGNED_DISAGREEMENTS})
@@ -302,8 +315,8 @@ def report(summary: dict, records: list[dict]) -> None:
     for line in summary["table"]:
         mark = " (designed)" if line["designed"] else ""
         print(f"  {line['label']:32s} {line['chart_type']:13s} {line['row']:18s} "
-              f"fail {line['fail']:4d}/{line['n']:<4d} {line['fail_ci95']} "
-              f"warn {line['warn']} nothing {line['nothing']} "
+              f"fail {line['fail']:4d}/{line['judged']:<4d} {line['fail_ci95']} "
+              f"of {line['n']} charts, warn {line['warn']} nothing {line['nothing']} "
               f"did-not-run {line['did_not_run']} raised {line['gate_raised']}{mark}")
 
 

@@ -113,6 +113,8 @@ behind a threshold this project enforces.
   marked `NOTHING_TO_CHECK`, `DID_NOT_RUN` or `GATE_RAISED` are counted apart
   from passes. `--labels`, `--chart-type`, `--misleader`, seeded `--limit`,
   `--resume`.
+  The interval is over `judged`: a row that raised or did not run is left out,
+  and "nothing to check" counts as a miss only on a chart that carries the label.
   `tests/test_misviz_sweep.py`.
 - `docs/design.md`: "Why there is no file route".
 - `check_palette.CMAP_CENTER_CHROMA_MAX = 0.10`.

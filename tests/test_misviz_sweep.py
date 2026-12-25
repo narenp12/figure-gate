@@ -182,3 +182,23 @@ def test_wilson_interval():
     assert sweep.wilson(0, 0) == (0.0, 1.0)
     low, high = sweep.wilson(5, 10)
     assert (round(low, 3), round(high, 3)) == (0.237, 0.763)
+
+
+def _results(label, outcomes):
+    """One chart per outcome, for the row `label` is mapped to."""
+    row = sweep.MAPPED.get(label, "Dual axis")
+    return [{"code_path": str(i), "labels": [label], "chart_type": ["bar chart"],
+             "rows": [[row, result]]} for i, result in enumerate(outcomes)]
+
+
+@pytest.mark.parametrize("label, judged", [("dual axis", 13), ("none", 10)])
+def test_the_rate_is_over_the_charts_the_row_judged(label, judged):
+    """Ten failures beside rows that gave no answer read as 10 of 20, an
+    interval of 0.30 to 0.70. "Nothing to check" on a chart that carries the
+    defect is a miss, so it stays in that rate and leaves the clean one."""
+    outcomes = (["fail"] * 10 + ["did_not_run"] * 6 + ["gate_raised"] * 4
+                + ["nothing"] * 3)
+    line, = sweep.summarise(_results(label, outcomes))["table"]
+    assert (line["n"], line["judged"]) == (23, judged)
+    low, high = sweep.wilson(10, judged)
+    assert line["fail_ci95"] == [round(low, 3), round(high, 3)]
