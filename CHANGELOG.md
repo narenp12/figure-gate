@@ -454,6 +454,11 @@ behind a threshold this project enforces.
   raise" is retracted. `test_the_design_page_states_the_sweep_counts` reads the
   counts back; `RETRACTED_CLAIMS["no gate being known to raise"]` holds the
   other.
+- `examples/gallery.py`: `forms` calls its reliability curve over-prediction;
+  `uncertainty` draws and names a 95% confidence interval; `density` keys mark
+  area; `survival` prints numbers at risk and limits "above the control" to
+  after the first week; `trendmap` tests against a positive standard error;
+  `dose_response` draws least-squares fits.
 
 #### Removed
 
@@ -1048,6 +1053,15 @@ misleader. The code that draws each chart is on TUdatalib only, so the sweep
 has not been run. Its archive layout is read from the labels file and
 upstream's loaders, not from the archive; the tests run a fake archive in that
 layout. The labels file is sorted by misleader, so `--limit` samples at random.
+
+**Six gallery figures said something their data did not.** The trend map's noise
+field went negative in 812 of 2501 cells, which drew those cells as significant
+whatever their trend. The reliability diagram was under the diagonal in every
+bin and called the model overconfident. The "fitted" Hill curves were the
+functions that generated the points. The interval band had no level, mark area
+had no key, and the treated arm starts below the control. Every number in those
+descriptions resolved, so `tests/test_alt_text_numbers.py` now tests the
+sentences too.
 
 ## 0.10.0 — 2026-09-30
 

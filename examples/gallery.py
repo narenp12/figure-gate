@@ -461,8 +461,8 @@ def forms():
            "samples, every point shown: the treated group is bimodal, which a "
            "box plot would hide. (b) Twelve paired before-and-after "
            "measurements as a slope graph: all twelve rise. (c) A "
-           "reliability diagram: observed frequency sits below the diagonal "
-           "across the whole range, so the model is overconfident.")
+           "reliability diagram: observed frequency is below the predicted "
+           "probability in every bin, so the model over-predicts.")
 
 
 # --- 5. the convergence plot -------------------------------------------------
@@ -733,11 +733,16 @@ def uncertainty():
     fits = (("Gaussian process", 3.36, 0.62, 0.060, SERIES[0], 5, -1, "right"),
             ("random forest", 0.75, 0.22, 0.075, SERIES[1], 4, +1, "left"))
 
+    # The 95% t interval for a mean over `draws` training sets, from the SD
+    # between them. 2.262 is the 0.975 quantile of t on 9 degrees of freedom.
+    draws, t_975 = 10, 2.262
+
     fig, ax = plt.subplots(figsize=(4.6, 3.0), constrained_layout=True)
 
     for label, a, b, floor, color, at, side, ha in fits:
         mid = a * n ** -b + floor
-        half = 0.9 * mid / np.sqrt(n)
+        sd = 1.25 * mid / np.sqrt(n)
+        half = t_975 * sd / np.sqrt(draws)
         # The band takes its series' hue at one alpha and no edge. An edge here
         # is a second stroke saying what the fill already says, and it is the
         # stroke the line-weight floor then has to be argued with about.
@@ -763,9 +768,9 @@ def uncertainty():
     ax.set_xlim(n[0] / 1.3, n[-1] * 1.3)
 
     return finish(fig, "gallery-uncertainty",
-           "Held-out RMSE against training set size for a Gaussian process "
-           "and a random forest, each drawn as a line inside its own shaded "
-           "interval band. The random forest is lower at 25 training points; "
+           "Mean held-out RMSE against training set size for a Gaussian "
+           "process and a random forest, each drawn as a line inside a shaded "
+           "95% confidence interval for the mean over ten training draws. The random forest is lower at 25 training points; "
            "the curves cross at 40 and the Gaussian process is lower from "
            "there on, ending at 0.10 against 0.22 at 1600.",
            venue="neurips", placed_frac=0.75)
@@ -886,13 +891,14 @@ def density():
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.2), sharex=True,
                                sharey=True, constrained_layout=True)
 
-    small = 55
+    small, area_per_ng = 55, 12.0
     for label, shift, color in genotypes:
         x, y = draw(shift, small)
         # Area, not diameter: `s` is a squared diameter, so a value carried
         # into it is carried as area, which is what `check_mark_ratio` measures
         # and caps at 5x. The range here is 4x, deliberately under the cap.
-        a.scatter(x, y, s=rng.uniform(6.0, 24.0, small), color=color,
+        mass = rng.uniform(0.5, 2.0, small)
+        a.scatter(x, y, s=area_per_ng * mass, color=color,
                   linewidths=0.0, label=label)
     a.set_xlabel("log expression")
     a.set_ylabel("log activity")
@@ -902,7 +908,13 @@ def density():
     # — which is the condition a direct label needs and this panel cannot meet.
     # Blue and vermillion rather than the first two slots, which are under 3:1
     # on white and need the direct label.
-    a.legend(loc="upper left")
+    # Area carries mass, so the key names it as well as the hue.
+    masses = [plt.Line2D([], [], linestyle="none", marker="o",
+                         markersize=(area_per_ng * m) ** 0.5,
+                         markeredgewidth=0.0, color=MUTED,
+                         label=f"mass {m} ng") for m in (0.5, 2.0)]
+    a.legend(handles=a.get_legend_handles_labels()[0] + masses,
+             loc="upper left")
 
     large = 20000
     pooled = [np.concatenate(v) for v in
@@ -923,7 +935,8 @@ def density():
     return finish(fig, "gallery-density",
            "Two panels of log activity against log expression on one pair of "
            "scales. (a) 110 cells as a scatter, the two genotypes in two "
-           "hues, with mark area carrying cell mass. (b) the same measurement "
+           "hues, with mark area carrying cell mass, keyed at 0.5 and 2.0 "
+           "nanograms. (b) the same measurement "
            "on 40000 cells, where the marks would merge, drawn as a hexbin "
            "whose color is the count per bin.",
            context_axes=[b])
@@ -1037,7 +1050,7 @@ def survival():
         the one after the drop, which is what the staircase draws."""
         return ys[max(int(np.searchsorted(xs, when, side="right")) - 1, 0)]
 
-    fig, ax = plt.subplots(figsize=(4.6, 3.0), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(4.6, 3.5), constrained_layout=True)
     # Both labels at one month, chosen where the arms are furthest apart so each
     # is plainly nearest the curve it names. Set out at the right-hand end they
     # sat in empty page with both curves long since flat, and each was nearer
@@ -1047,9 +1060,23 @@ def survival():
     # between the two arms belongs to the upper one: the control label placed
     # up-and-right at month 5 landed on the treated curve, 0px from a series it
     # does not name. Below the lower curve there is nothing but page.
-    for scale, color, name, side in ((7.0, SERIES[0], "treated", 1),
-                                     (3.4, SERIES[1], "control", -1)):
+    months = range(0, 25, 5)
+    ax.set_xticks(months)
+    for scale, color, name, side, row in (
+            (7.0, SERIES[0], "treated", 1, -44),
+            (3.4, SERIES[1], "control", -1, -58)):
         time, observed = arm(scale, 90)
+        # Numbers at risk, under the axis: the tail of each curve rests on a
+        # handful of people, and the staircase alone does not show it.
+        # Offset in points: placed as a fraction of the axes, the rows move
+        # when constrained layout resizes it to fit them, and end up clipped.
+        below = dict(xycoords=ax.get_xaxis_transform(),
+                     textcoords="offset points", va="center", color=INK)
+        ax.annotate(f"at risk, {name}", (0, 0), xytext=(-12, row), ha="right",
+                    **below)
+        for month in months:
+            ax.annotate(str(int((time >= month).sum())), (month, 0),
+                        xytext=(0, row), ha="center", **below)
         xs, ys = kaplan_meier(time, observed)
         # `where="post"` because the estimate holds its old value up to the
         # event and drops at it. "pre" would drop one event early, which on a
@@ -1087,8 +1114,10 @@ def survival():
            "Surviving fraction against months since randomisation, as two "
            "Kaplan-Meier staircases over 24 months. Both arms start at 1.0 and "
            "step down only at an observed event; the treated arm stays above "
-           "the control throughout, and short vertical ticks on each curve "
-           "mark the times where follow-up ended without an event.")
+           "the control after the first week, and short vertical ticks on each "
+           "curve mark the times where follow-up ended without an event. "
+           "Counts under the axis give the number still at risk every 5 "
+           "months, from 90 in each arm.")
 
 
 # --- 15. a spike raster ------------------------------------------------------
@@ -1314,16 +1343,23 @@ def phase():
 # them, and it is the same statement: the map is the estimate, and the reader is
 # being told which parts of it to spend attention on.
 
-@styled
-def trendmap():
+def trend_field():
+    """`(lon, lat, trend, se)` on the grid, `se` the trend's standard error."""
     lon, lat = np.meshgrid(np.linspace(-30, 30, 61), np.linspace(-20, 20, 41))
     trend = (0.42 * np.sin(np.radians(4.0 * lon))
              * np.cos(np.radians(6.0 * lat)) - 0.006 * lat)
     # The significance mask is a second field, not a threshold on the first: a
     # small trend measured precisely can be significant and a large one need
     # not be, so masking on magnitude would be drawing the map twice.
-    noise = 0.09 * np.cos(np.radians(9.0 * lon + 5.0 * lat)) + 0.06
-    significant = np.abs(trend) > 2.0 * noise
+    se = 0.04 * np.cos(np.radians(9.0 * lon + 5.0 * lat)) + 0.06
+    return lon, lat, trend, se
+
+
+@styled
+def trendmap():
+    lon, lat, trend, se = trend_field()
+    # Cell by cell, with no correction for testing 2501 of them.
+    significant = np.abs(trend) > 2.0 * se
 
     fig, ax = plt.subplots(figsize=(5.2, 3.4), constrained_layout=True)
     lim = float(np.abs(trend).max())
@@ -1344,7 +1380,7 @@ def trendmap():
            "zero. A cooling lobe fills the western half and a warming lobe of "
            "the same size the eastern half, with weaker lobes of the opposite "
            "sign at the corners. Cells where the trend is smaller than twice "
-           "its own noise are drawn faded, so the two strong lobes stand out "
+           "its standard error, each judged alone, are drawn faded, so the two strong lobes stand out "
            "from a background that is not being claimed.",
            context_axes=[ax])
 
@@ -1599,6 +1635,18 @@ def dose_response():
     def hill(d, ec50, n):
         return 100.0 / (1.0 + (ec50 / d) ** n)
 
+    def fit_hill(d, y):
+        """Least-squares `(ec50, n)`, by Gauss-Newton on `(log ec50, n)`.
+        numpy only: this file runs where scipy is not installed."""
+        log_ec50, n = float(np.log(d[np.argmin(np.abs(y - 50.0))])), 1.0
+        for _ in range(50):
+            p = hill(d, np.exp(log_ec50), n) / 100.0
+            slope = 100.0 * p * (1.0 - p)
+            jac = np.column_stack([-n * slope, (np.log(d) - log_ec50) * slope])
+            step = np.linalg.lstsq(jac, y - 100.0 * p, rcond=None)[0]
+            log_ec50, n = log_ec50 + step[0], n + step[1]
+        return np.exp(log_ec50), n
+
     fig, ax = plt.subplots(figsize=(3.6, 2.8), constrained_layout=True)
     handles = []
     for name, ec50, n, color, marker, ls in (
@@ -1607,7 +1655,8 @@ def dose_response():
         measured = hill(dose, ec50, n) + rng.normal(0.0, 3.0, dose.size)
         ax.plot(dose, measured, linestyle="none", marker=marker, markersize=4,
                 color=color)
-        ax.plot(fine, hill(fine, ec50, n), color=color, lw=1.3, linestyle=ls)
+        ax.plot(fine, hill(fine, *fit_hill(dose, measured)), color=color,
+                lw=1.3, linestyle=ls)
         # One handle drawing both channels. Labelling the points alone put a
         # marker in the key and no dash, so the key carried half the encoding.
         handles.append(Line2D([], [], color=color, lw=1.3, linestyle=ls,
@@ -1621,7 +1670,7 @@ def dose_response():
            "Response against dose on a log axis for two agonists, measured "
            "points with fitted Hill curves. Agonist A, circles and a solid "
            "curve, reaches half its maximum near 0.4 µM; agonist B, squares "
-           "and a dashed curve, near 6 µM.")
+           "and a dashed curve, near 5.9 µM.")
 
 
 # --- 24. an interrupted time series ------------------------------------------

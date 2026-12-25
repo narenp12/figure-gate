@@ -47,7 +47,7 @@ Every alt text here is the string the figure itself carries, passed to
 ## Three statistical forms
 
 <figure markdown="span">
-  ![Three panels. (a) Binding fraction for 14 controls and 14 treated samples, every point shown: the treated group is bimodal, which a box plot would hide. (b) Twelve paired before-and-after measurements as a slope graph: all twelve rise. (c) A reliability diagram: observed frequency sits below the diagonal across the whole range, so the model is overconfident.](images/gallery-forms.png)
+  ![Three panels. (a) Binding fraction for 14 controls and 14 treated samples, every point shown: the treated group is bimodal, which a box plot would hide. (b) Twelve paired before-and-after measurements as a slope graph: all twelve rise. (c) A reliability diagram: observed frequency is below the predicted probability in every bin, so the model over-predicts.](images/gallery-forms.png)
   <figcaption>The three forms <a href="choosing-a-form/">choosing a form</a> argues for. Panel (a) is the case no script can decide: a box plot here clears every mechanical gate and still hides both the n of 14 and the bimodality, which are the finding.</figcaption>
 </figure>
 
@@ -75,8 +75,8 @@ Every alt text here is the string the figure itself carries, passed to
 ## A band around each curve
 
 <figure markdown="span">
-  ![Held-out RMSE against training set size for a Gaussian process and a random forest, each drawn as a line inside its own shaded interval band. The random forest is lower at 25 training points; the curves cross at 40 and the Gaussian process is lower from there on, ending at 0.10 against 0.22 at 1600.](images/gallery-uncertainty.png)
-  <figcaption>A confidence band lies on top of the curve it belongs to, so the label-attribution gate has to tell a band from a rival series. This is also the one figure here audited for a place rather than for its canvas: <code>venue="neurips", placed_frac=0.75</code> measures the type and stroke floors at the 0.90x it prints at.</figcaption>
+  ![Mean held-out RMSE against training set size for a Gaussian process and a random forest, each drawn as a line inside a shaded 95% confidence interval for the mean over ten training draws. The random forest is lower at 25 training points; the curves cross at 40 and the Gaussian process is lower from there on, ending at 0.10 against 0.22 at 1600.](images/gallery-uncertainty.png)
+  <figcaption>The bands are 95% confidence intervals for the mean over ten training draws. A confidence band lies on top of the curve it belongs to, so the label-attribution gate has to tell a band from a rival series. This is also the one figure here audited for a place rather than for its canvas: <code>venue="neurips", placed_frac=0.75</code> measures the type and stroke floors at the 0.90x it prints at.</figcaption>
 </figure>
 
 ## Counts, and a second unit for them
@@ -96,7 +96,7 @@ Every alt text here is the string the figure itself carries, passed to
 ## Marks, then bins
 
 <figure markdown="span">
-  ![Two panels of log activity against log expression on one pair of scales. (a) 110 cells as a scatter, the two genotypes in two hues, with mark area carrying cell mass. (b) the same measurement on 40000 cells, where the marks would merge, drawn as a hexbin whose color is the count per bin.](images/gallery-density.png)
+  ![Two panels of log activity against log expression on one pair of scales. (a) 110 cells as a scatter, the two genotypes in two hues, with mark area carrying cell mass, keyed at 0.5 and 2.0 nanograms. (b) the same measurement on 40000 cells, where the marks would merge, drawn as a hexbin whose color is the count per bin.](images/gallery-density.png)
   <figcaption>Panel (a) varies mark area to carry a third variable. Panel (b) is the answer the overplotting row's own message gives at 40000 points. The shared window is set rather than inherited: limits driven by the large panel's tails squeezed the 110 marks of (a) into a corner until the overplotting row fired at 73%.</figcaption>
 </figure>
 
@@ -117,7 +117,7 @@ Every alt text here is the string the figure itself carries, passed to
 ## A survival curve
 
 <figure markdown="span">
-  ![Surviving fraction against months since randomisation, as two Kaplan-Meier staircases over 24 months. Both arms start at 1.0 and step down only at an observed event; the treated arm stays above the control throughout, and short vertical ticks on each curve mark the times where follow-up ended without an event.](images/gallery-survival.png)
+  ![Surviving fraction against months since randomisation, as two Kaplan-Meier staircases over 24 months. Both arms start at 1.0 and step down only at an observed event; the treated arm stays above the control after the first week, and short vertical ticks on each curve mark the times where follow-up ended without an event. Counts under the axis give the number still at risk every 5 months, from 90 in each arm.](images/gallery-survival.png)
   <figcaption>The first staircase in the corpus. <code>ax.step</code> keeps the points it was handed and draws risers between them, so the drawstyle has to be expanded before any geometry is harvested; read raw, the label and banking rows measure the diagonal chord of each riser instead of the two segments drawn.</figcaption>
 </figure>
 
@@ -152,7 +152,7 @@ Every alt text here is the string the figure itself carries, passed to
 ## A field with its own significance
 
 <figure markdown="span">
-  ![Temperature trend in kelvin per decade across longitude -30 to 30 and latitude -20 to 20, as a diverging red-blue field centred on zero. A cooling lobe fills the western half and a warming lobe of the same size the eastern half, with weaker lobes of the opposite sign at the corners. Cells where the trend is smaller than twice its own noise are drawn faded, so the two strong lobes stand out from a background that is not being claimed.](images/gallery-trendmap.png)
+  ![Temperature trend in kelvin per decade across longitude -30 to 30 and latitude -20 to 20, as a diverging red-blue field centred on zero. A cooling lobe fills the western half and a warming lobe of the same size the eastern half, with weaker lobes of the opposite sign at the corners. Cells where the trend is smaller than twice its standard error, each judged alone, are drawn faded, so the two strong lobes stand out from a background that is not being claimed.](images/gallery-trendmap.png)
   <figcaption>matplotlib has taken a per-artist alpha array since 3.4, and <code>float()</code> raises on one. The contrast-stack row reads the array rather than the scalar for exactly this figure, counting a ramp across one artist as a single alpha decision; counted per cell it reports sixteen levels of haze and fails a figure that made one choice.</figcaption>
 </figure>
 
@@ -180,7 +180,7 @@ Every alt text here is the string the figure itself carries, passed to
 ## A pair hue alone cannot carry
 
 <figure markdown="span">
-  ![Response against dose on a log axis for two agonists, measured points with fitted Hill curves. Agonist A, circles and a solid curve, reaches half its maximum near 0.4 µM; agonist B, squares and a dashed curve, near 6 µM.](images/gallery-dose-response.png)
+  ![Response against dose on a log axis for two agonists, measured points with fitted Hill curves. Agonist A, circles and a solid curve, reaches half its maximum near 0.4 µM; agonist B, squares and a dashed curve, near 5.9 µM.](images/gallery-dose-response.png)
   <figcaption>Red against green fails CVD separation, at dE 5.2 under deuteranopia. Marker shape and dash carry the pair instead, on the panel and in the key, and the row passes it as carried by a second channel. The normal-vision floor is not excused, and the pair clears it.</figcaption>
 </figure>
 
