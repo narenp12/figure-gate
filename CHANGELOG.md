@@ -465,6 +465,8 @@ behind a threshold this project enforces.
 - `zensical.toml`: `anchor_linenums` is off.
 - `cmap_kind` and `cmap_kind_rgb`: a diverging map cut to unequal arms is
   `diverging`. It was `misc`, which fails `Colormap kind`.
+- Every row that reads a legend finds one added with `ax.add_artist`.
+  `Label attribution` failed its entries as direct labels.
 
 #### Removed
 
@@ -1078,6 +1080,10 @@ two reversals. It now also tries the lightest and darkest samples, where the
 colour is near neutral. Without that ceiling `jet`, `cool`, `ocean` and `spring`
 would pass. No whole map in matplotlib's registry changes kind. A cut of
 `terrain`, `gist_earth` or `gist_stern` that turns once at a dull colour now passes too.
+
+**A second legend hides the first.** `ax.get_legend()` returns the last one
+made, so a legend kept with `ax.add_artist(ax.legend(...))` was not one to any
+row.
 
 ## 0.10.0 — 2026-09-30
 

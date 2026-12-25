@@ -1351,6 +1351,21 @@ def _all_figures(fig: Figure) -> list[Any]:
     return figures
 
 
+def _legends(owner: Any) -> list[Any]:
+    """The legends drawn directly by one figure, subfigure or axes.
+
+    Read off the children: `ax.get_legend()` returns the last one made, and a
+    panel keeps an earlier one with `ax.add_artist(ax.legend(...))`."""
+    from matplotlib.legend import Legend
+    return [c for c in owner.get_children() if isinstance(c, Legend)]
+
+
+def _all_legends(fig: Figure) -> list[Any]:
+    """Every legend on the figure, whichever artist it hangs from."""
+    return [lg for owner in (*_all_figures(fig), *_all_axes(fig))
+            for lg in _legends(owner)]
+
+
 def _all_axes(fig: Figure) -> list[Any]:
     """Every axes on the figure, including child axes.
 
@@ -4117,12 +4132,11 @@ def _axes_all_pairs(ax: Axes,
     nothing."""
     if any(kind == "marks" for _, _, kind, _ in artists):
         return True
-    legend = ax.get_legend()
-    if legend is not None and legend.get_visible():
+    if any(lg.get_visible() for lg in _legends(ax)):
         return True
     parent: Any = ax.figure
     while parent is not None:
-        if any(lg.get_visible() for lg in getattr(parent, "legends", ())):
+        if any(lg.get_visible() for lg in _legends(parent)):
             return True
         parent = getattr(parent, "_parent", None)
     return False
@@ -4578,9 +4592,7 @@ def _faint_unnamed(
     Texts are matched to series as that row matches them.
     """
     panels = _all_axes(fig)
-    legends = [lg for f in _all_figures(fig) for lg in f.legends]
-    legends += [ax.get_legend() for ax in panels]
-    if not any(lg is not None and lg.get_visible() for lg in legends):
+    if not any(lg.get_visible() for lg in _all_legends(fig)):
         return []
     labels: dict[str, set[str]] = {}
     ratios: dict[str, float] = {}
@@ -5133,8 +5145,7 @@ def check_identity_channel(fig: Figure) -> tuple[bool | str, str]:
     if len(labels) < 2:
         return True, NOTHING_TO_CHECK + "fewer than two identified series"
     panels = _all_axes(fig)
-    if (any(f.legends for f in _all_figures(fig))
-            or any(ax.get_legend() is not None for ax in panels)):
+    if _all_legends(fig):
         return True, f"{len(labels)} series, legend present"
     texts = [t for ax in panels for t in ax.texts
              if t.get_visible() and str(t.get_text()).strip()]
@@ -5371,16 +5382,7 @@ def _legend_text_ids(fig: Figure) -> set[int]:
     ax` guard, because a legend child's `.axes` resolves to the parent axes. The
     attribution check has to drop them explicitly or it fails every figure that
     keeps a legend."""
-    ids: set[int] = set()
-    legends = [lg for f in _all_figures(fig) for lg in f.legends]
-    for ax in _all_axes(fig):
-        lg = ax.get_legend()
-        if lg is not None:
-            legends.append(lg)
-    for lg in legends:
-        for t in lg.get_texts():
-            ids.add(id(t))
-    return ids
+    return {id(t) for lg in _all_legends(fig) for t in lg.get_texts()}
 
 
 def _box_distance(bb: Any, pts: np.ndarray) -> float:

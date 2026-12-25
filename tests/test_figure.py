@@ -3069,6 +3069,49 @@ def test_legend_text_ids_handles_figure_level_legend():
     assert len(ids) >= 2, "figure-level legend should have 2+ entries"
 
 
+def _panel_with_a_kept_legend(second=True):
+    """Two labelled curves keyed by a legend that `ax.get_legend()` does not
+    return: a later legend replaced it, or it was only ever added as an artist.
+    """
+    from matplotlib.legend import Legend
+    fig, ax = plt.subplots(figsize=(4, 3))
+    lines = [ax.plot([0, 1], [y, y], label=name, color=color)[0]
+             for y, name, color in ((0.1, "one", "#56B4E9"),
+                                    (0.2, "two", "#0072B2"))]
+    ax.set_ylim(0, 1)
+    kept = Legend(ax, lines, ["one", "two"], loc="upper left")
+    ax.add_artist(kept)
+    if second:
+        ax.legend(handles=[plt.Line2D([], [], color="0.4", label="mass")],
+                  loc="upper right")
+    return fig, ax, kept
+
+
+def test_a_legend_kept_beside_a_second_one_is_not_read_as_direct_labels():
+    """`ax.add_artist(ax.legend(...))` is matplotlib's way to draw two legends.
+    The first one's entries failed the row as labels far from their curves."""
+    fig, _ax, kept = _panel_with_a_kept_legend()
+    r, _canvas = cf._renderer(fig)
+    status, detail = cf.check_label_attribution(fig, r)
+    ids = cf._legend_text_ids(fig)
+    plt.close(fig)
+    assert status is True, detail
+    assert {id(t) for t in kept.get_texts()} <= ids and len(ids) == 3
+
+
+def test_a_legend_only_added_as_an_artist_is_a_legend_to_every_reader():
+    fig, ax, _kept = _panel_with_a_kept_legend(second=False)
+    assert ax.get_legend() is None
+    _status, identity = cf.check_identity_channel(fig)
+    artists = cf._data_artists_by_axes(fig)
+    all_pairs = cf._axes_all_pairs(ax, artists[ax])
+    faint = cf._faint_unnamed(fig, artists)
+    plt.close(fig)
+    assert "legend present" in identity
+    assert all_pairs
+    assert any("#56b4e9" in item.lower() for item in faint), faint
+
+
 def test_legend_text_ids_empty_when_no_legend():
     """No legends on the figure means an empty set."""
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
