@@ -971,8 +971,15 @@ def test_the_design_flow_diagram_draws_an_svg(page, server):
         return root;
       };
     """)
+    engines = []
+    page.on("request", lambda r: engines.append(r.url)
+            if "mermaid" in r.url else None)
     page.goto(server + DESIGN_PATH, wait_until="networkidle")
     page.wait_for_selector("div.mermaid")
+    assert engines == [
+        "https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"], (
+        f"the page fetched {engines}; anything but the pinned engine is the "
+        "bundle's floating fallback")
     drawn = page.evaluate("""() => {
       const svgs = window.__closedRoots
         .filter(r => r.querySelector("svg"))

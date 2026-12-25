@@ -32,10 +32,11 @@ edit_uri = ""
 
 extra_css = ["stylesheets/palette.css"]
 
-# Pass 2: tablesort and its number plugin sort the gates table, and mermaid
-# draws the flow diagram. Both engines are CDN scripts pinned to exact versions
-# -- the Zensical bundle renders mermaid itself into a closed shadow root, so
-# only the pinned engine is needed; there is no `javascripts/mermaid.js`.
+# Pass 2: tablesort and its number plugin sort the gates table, from a CDN
+# pinned to an exact version. Mermaid is not here: this list loads on every page,
+# and only `design.md` has a diagram, so that page carries the pinned engine
+# itself. The Zensical bundle renders with it, and fetches a floating
+# `mermaid@11` on a page that has a diagram and no engine.
 # `test_docs_site.py` holds the pinning, and a floating tag is the dependency
 # discipline failure this project screens against. The `javascripts/tablesort.js`
 # file runs the tablesort engine at view time via `document$.subscribe`, so it
@@ -44,7 +45,6 @@ extra_javascript = [
   "https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js",
   "https://unpkg.com/tablesort@5.3.0/dist/sorts/tablesort.number.min.js",
   "javascripts/tablesort.js",
-  "https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js",
 ]
 
 # Grouped by what the reader came to do, after Diataxis: a tutorial teaches, a
@@ -190,8 +190,8 @@ toc_depth = "2-3"
 [project.markdown_extensions.pymdownx.highlight]
 [project.markdown_extensions.pymdownx.superfences]
 # design.md's flow diagram. `fence_code_format` keeps the fence's text in a
-# `.mermaid` div for the bundle's own renderer (loaded with the pinned CDN
-# engine above) to read and replace with an SVG at view time.
+# `.mermaid` div for the bundle's own renderer (with the pinned engine that
+# page loads) to read and replace with an SVG at view time.
 custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]

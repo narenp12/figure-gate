@@ -37,6 +37,8 @@ artists, decides which pairs the reader compares (the Series color row of
 [the gate reference](gates.md#figure-gates) lists them), and runs them through
 the palette gates. That is row 12 of the 21.
 
+<script src="https://unpkg.com/mermaid@11.4.1/dist/mermaid.min.js"></script>
+
 ```mermaid
 flowchart TD
     figure["figure on its axis"] --> read["check_series_color"]

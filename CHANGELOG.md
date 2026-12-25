@@ -388,6 +388,7 @@ behind a threshold this project enforces.
   `Mark ratio` and `Colormap kind` changed.
 - `examples/gallery.py` (`forms`): the reliability panel bins 2000 cases 200 to
   a bin, each with a 95% Wilson interval.
+- The docs load Mermaid on the design page only, and gallery images lazily.
 
 #### Fixed
 
@@ -1102,6 +1103,8 @@ warning, and four `^` and `D` clouds start. No example figure changes.
 **The guide skipped a form the skill names.** `SKILL.md` lists reliability
 diagrams and no guide covered them. The gallery's own showed neither a count nor
 an interval.
+
+**Every docs page loaded a 2.6 MB diagram engine.** One page has a diagram.
 
 ## 0.10.0 — 2026-09-30
 
