@@ -118,6 +118,8 @@ behind a threshold this project enforces.
   `tests/test_misviz_sweep.py`.
 - `docs/design.md`: "Why there is no file route".
 - `check_palette.CMAP_CENTER_CHROMA_MAX = 0.10`.
+- `choosing-a-form.md`: a Calibration section and table row, credible and
+  prediction intervals, and Dimitriadis et al. (2020).
 
 #### Changed
 
@@ -384,6 +386,8 @@ behind a threshold this project enforces.
   `SKILL.md`'s dot-plot reason is the misstated ratio.
 - `suggest_fixes.REMEDIES`: the text and snippets of `Axis redundancy`,
   `Mark ratio` and `Colormap kind` changed.
+- `examples/gallery.py` (`forms`): the reliability panel bins 2000 cases 200 to
+  a bin, each with a 95% Wilson interval.
 
 #### Fixed
 
@@ -1094,6 +1098,10 @@ row.
 0.6pt narrow and `"+"` 0.9pt wide against the render. On 840 random clouds of 40
 to 259 marks, 47 `Overplotting` verdicts change: 43 `+`, `x` and `*` clouds stop
 warning, and four `^` and `D` clouds start. No example figure changes.
+
+**The guide skipped a form the skill names.** `SKILL.md` lists reliability
+diagrams and no guide covered them. The gallery's own showed neither a count nor
+an interval.
 
 ## 0.10.0 — 2026-09-30
 

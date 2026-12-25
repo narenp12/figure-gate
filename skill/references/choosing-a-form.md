@@ -63,6 +63,7 @@ reader who sees it differently.
 | Parts of a whole, 2 parts | one number in the caption | pie |
 | Parts of a whole, many parts | small multiples of proportions | stacked bar, pie |
 | Data and a fitted model | data as marks, model as one line | both as lines |
+| Predicted probabilities and outcomes | reliability diagram with counts per bin | a curve with no counts |
 | Two continuous variables, large n | hexbin or 2-D density | smaller markers |
 | Ordered steps of one quantity | lightness ramp (viridis) | several hues |
 | A second unit for the same values | axis relabel with no data of its own | twin axis with data |
@@ -214,12 +215,18 @@ reproduced or argued with.
 
 ## Uncertainty: say which kind, and put it on the estimand
 
-Name every interval on a figure in the caption, because SD, SE, and CI are three
-different objects and the drawing is identical:
+Name every interval on a figure in the caption, because these are five different
+objects and the drawing is identical:
 
 - **SD** describes the spread of the observations. It does not shrink with n.
 - **SE** describes the precision of the estimate. It shrinks as `1/sqrt(n)`.
 - **CI** is an interval procedure with a stated coverage. Give the level.
+- **Credible interval** holds the parameter with a stated posterior probability,
+  given the model and the prior. Give the level, and say whether it is
+  equal-tailed or highest-density.
+- **Prediction interval** covers a new observation, not the mean. It does not
+  shrink to zero with n. For the mean of a normal sample it is `sqrt(n + 1)`
+  times as wide as the CI at the same level: 5.1 times at n = 25.
 
 **Overlapping confidence intervals are not a significance test.**
 For independent estimates, non-overlapping 95% intervals do imply a difference
@@ -231,6 +238,27 @@ because the standard error of a difference is `sqrt(se_a^2 + se_b^2)`, not `se_a
 If the comparison between two groups is the figure's job, plot the
 **difference** and its interval. That is one reading of position on a common
 scale, instead of a comparison the reader has been quietly asked to do wrong.
+
+## Calibration: show how many cases each point rests on
+
+A reliability diagram plots observed event frequency against predicted
+probability. A calibrated model lies on the diagonal, up to sampling noise.
+
+- **Say which probability is on x.** For the probability of one event, a curve
+  below the diagonal everywhere is over-prediction. Overconfidence is a curve
+  above the diagonal at low probabilities and below it at high ones. When x is
+  the confidence in the predicted class, below the diagonal is overconfidence.
+- **Plot each bin at its mean prediction, not its midpoint.** In a calibrated
+  model the expected frequency in a bin equals the mean prediction there. If the
+  cases crowd one side of the bin, the midpoint moves the point off the
+  diagonal.
+- **Give the count per bin, and an interval on each point.** A histogram of the
+  predictions under the panel shows the counts. A confidence interval goes round
+  the point. A consistency band is computed as if the model were calibrated, and
+  goes round the diagonal. Say which one is drawn.
+- **State the binning rule.** On one set of rain forecasts, 9, 10 and 11
+  equal-width bins gave "drastically distinct" diagrams (Dimitriadis et al.,
+  2020). Their CORP diagram sets the bins by isotonic regression instead.
 
 ## Overplotting
 
@@ -331,6 +359,11 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Correll, M., Bertini, E. & Franconeri, S. (2019). Truncating the y-axis:
   threat or menace? arXiv:1907.02035v2. doi:10.48550/arXiv.1907.02035. Axis
   truncation and perceived effect size in bars and lines.
+- Dimitriadis, T., Gneiting, T. & Jordan, A. I. (2020). Evaluating
+  probabilistic classifiers: reliability diagrams and score decompositions
+  revisited. arXiv:2008.03033v1. doi:10.48550/arXiv.2008.03033. How the choice
+  of bins changes a reliability diagram, and consistency against confidence
+  bands.
 - Heer, J. & Agrawala, M. (2006). Multi-scale banking to 45 degrees. *IEEE
   Transactions on Visualization and Computer Graphics* 12(5), 701-708.
   doi:10.1109/TVCG.2006.163. The "slopeless lines" the gate drops, and the

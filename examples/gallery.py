@@ -444,12 +444,22 @@ def forms():
     # (c) A reliability diagram against the diagonal. The diagonal is the
     # reference, so it wears an ink token rather than a series slot — a
     # reference line is not a third condition.
-    edges = np.linspace(0, 1, 11)
-    mid = (edges[:-1] + edges[1:]) / 2
-    observed = np.clip(mid ** 1.45 + rng.normal(0, 0.02, mid.size), 0, 1)
+    # Ten bins of 200 cases, each at its mean prediction, with a 95% Wilson
+    # interval on the observed frequency.
+    per_bin, z = 200, 1.96
+    predicted = np.sort(rng.uniform(0, 1, 10 * per_bin))
+    event = rng.uniform(size=predicted.size) < predicted ** 1.45
+    at = predicted.reshape(10, per_bin).mean(axis=1)
+    observed = event.reshape(10, per_bin).mean(axis=1)
+    shrink = 1 + z ** 2 / per_bin
+    centre = (observed + z ** 2 / (2 * per_bin)) / shrink
+    half = z / shrink * np.sqrt(observed * (1 - observed) / per_bin
+                                + z ** 2 / (4 * per_bin ** 2))
     c.plot([0, 1], [0, 1], color=MUTED, lw=1.0, zorder=1)
-    c.plot(mid, observed, marker="o", ms=4, color=SERIES[2], zorder=2)
-    c.set_xlabel("Predicted")
+    c.vlines(at, centre - half, centre + half, color=SERIES[2], lw=1.2,
+             zorder=2)
+    c.plot(at, observed, marker="o", ms=4, color=SERIES[2], zorder=3)
+    c.set_xlabel("Predicted, 200 per bin")
     c.set_ylabel("Observed")
     c.set_xlim(0, 1)
     c.set_ylim(0, 1)
@@ -461,8 +471,9 @@ def forms():
            "samples, every point shown: the treated group is bimodal, which a "
            "box plot would hide. (b) Twelve paired before-and-after "
            "measurements as a slope graph: all twelve rise. (c) A "
-           "reliability diagram: observed frequency is below the predicted "
-           "probability in every bin, so the model over-predicts.")
+           "reliability diagram, 200 cases per bin with 95% intervals: "
+           "observed frequency is below the predicted probability in every "
+           "bin, so the model over-predicts.")
 
 
 # --- 5. the convergence plot -------------------------------------------------

@@ -2209,6 +2209,21 @@ EXTERNAL_CLAIMS = {
                  "sorted vertical axes start with a numerical value strictly "
                  "higher than 0.",
     },
+    "bin count changes a reliability diagram": {
+        "document": "choosing-a-form.md",
+        "anchor": "On one set of rain forecasts, 9, 10 and 11 equal-width bins "
+                  "gave \"drastically distinct\" diagrams",
+        "source": "Dimitriadis, Gneiting & Jordan, Evaluating probabilistic "
+                  "classifiers, arXiv:2008.03033v1, 2020, read in full, "
+                  "sections 2 and 4",
+        "doi": "10.48550/arXiv.2008.03033",
+        "verified": "2026-12-25",
+        "quote": "for which choices of m=9, 10, or 11 equidistant bins yield "
+                 "drastically distinct reliability diagrams. [section 4:] "
+                 "Consistency bands are generated under the assumption that "
+                 "the probability forecasts are calibrated, and so they are "
+                 "positioned around the diagonal.",
+    },
     "truncation inflates bars and lines alike": {
         "document": "choosing-a-form.md",
         "anchor": "found no effect of bar versus line on that rating (39 "
@@ -2991,3 +3006,22 @@ def test_the_banking_sampling_numbers_are_the_ones_the_gate_measures():
         plt.close(fig)
     assert [round(m, 3) for m in got_median] == pytest.approx(medians, abs=0.01)
     assert round(min(got_arc), 2) == arc_lo and round(max(got_arc), 2) == arc_hi
+
+
+def test_a_prediction_interval_is_as_much_wider_as_the_guide_says():
+    """`s*sqrt(1 + 1/n)` over `s/sqrt(n)`, at the same t quantile."""
+    text = " ".join(document("choosing-a-form.md").read_text(
+        encoding="utf-8").split())
+    ratio, n = re.search(r"([\d.]+) times at n = (\d+)", text).groups()
+    n = int(n)
+    exact = (1 + 1 / n) ** 0.5 / (1 / n) ** 0.5
+    assert exact == pytest.approx((n + 1) ** 0.5)
+    assert float(ratio) == round(exact, 1)
+
+
+def test_a_bin_midpoint_moves_a_calibrated_model_off_the_diagonal():
+    """The guide's reason for plotting a bin at its mean prediction."""
+    predictions = [0.01, 0.01, 0.01, 0.09]       # crowded low in 0 to 0.1
+    expected_frequency = sum(predictions) / 4    # calibrated: P(event) = p
+    assert expected_frequency == pytest.approx(0.03)
+    assert abs(expected_frequency - 0.05) > 0.01

@@ -393,6 +393,11 @@ def check_forms_group_size(fig):
     return float(sizes.pop())
 
 
+def check_forms_cases_per_bin(fig):
+    """The count on panel (c)'s axis label."""
+    return float(re.search(r"(\d+) per bin", fig.axes[2].get_xlabel())[1])
+
+
 def check_uncertainty_crossing(fig):
     """Where the two learning curves swap places.
 
@@ -718,6 +723,7 @@ CHECKED = {
     ("gallery-forms", "twelve"): check_forms_pairs_that_rise,
     ("gallery-forms", "Twelve"): check_forms_pair_count,
     ("gallery-forms", "14"): check_forms_group_size,
+    ("gallery-forms", "200"): check_forms_cases_per_bin,
     ("gallery-field", "6000"): check_field_step_count,
     ("gallery-field", "-1.75"): check_field_start_x,
     ("gallery-field", "2.15"): check_field_start_y,
@@ -760,6 +766,9 @@ CHECKED = {
 # Numbers no resolver places, each with the reason. Anything here is a claim
 # nothing checks, so the set is meant to stay small and boring.
 UNCHECKED = {
+    ("gallery-forms", "95"): "the intervals' level, tested by "
+                             "`test_the_reliability_intervals_are_wilson_at_"
+                             "the_stated_count`",
     ("gallery-uncertainty", "95"): "the band's level, tested by "
                                    "`test_the_band_is_the_interval_it_says`",
     ("gallery-uncertainty", "ten"): "the training draws behind each mean, "
@@ -901,6 +910,20 @@ def test_the_reliability_curve_is_under_the_diagonal_in_every_bin():
     predicted, observed = curve.get_data()
     assert (np.asarray(observed) < np.asarray(predicted)).all()
     assert "over-predicts" in alt and "overconfident" not in alt
+
+
+def test_the_reliability_intervals_are_wilson_at_the_stated_count():
+    """Every frequency is a whole number of `n` cases, and each interval's ends
+    are where the score test at z = 1.96 meets it."""
+    fig, _alt = figures()["gallery-forms"]
+    n = check_forms_cases_per_bin(fig)
+    curve = [line for line in fig.axes[2].lines if line.get_marker() == "o"][0]
+    observed = np.asarray(curve.get_ydata())
+    assert np.allclose(observed * n, np.round(observed * n))
+    for p, segment in zip(observed, fig.axes[2].collections[0].get_segments()):
+        for end in segment[:, 1]:
+            assert abs(p - end) == pytest.approx(
+                1.96 * (end * (1 - end) / n) ** 0.5, abs=1e-9)
 
 
 def test_the_band_is_the_interval_it_says():

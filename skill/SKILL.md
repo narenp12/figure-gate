@@ -482,7 +482,8 @@ the styling rules apply. It is built on Cleveland and McGill's ordering of the
 elementary perceptual tasks, with the statistical results behind the rules that
 matter most for teaching material: what a box plot hides at small n, why a cut
 baseline misstates every ratio, why two bars are the wrong form for paired data,
-and why overlapping confidence intervals are not a significance test.
+why overlapping confidence intervals are not a significance test, and what a
+reliability diagram has to show.
 
 `references/style-guide.md` is the full guide: the measurements behind every
 threshold, the named failures each rule prevents, the palette tables with

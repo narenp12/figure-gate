@@ -47,7 +47,7 @@ Every alt text here is the string the figure itself carries, passed to
 ## Three statistical forms
 
 <figure markdown="span">
-  ![Three panels. (a) Binding fraction for 14 controls and 14 treated samples, every point shown: the treated group is bimodal, which a box plot would hide. (b) Twelve paired before-and-after measurements as a slope graph: all twelve rise. (c) A reliability diagram: observed frequency is below the predicted probability in every bin, so the model over-predicts.](images/gallery-forms.png)
+  ![Three panels. (a) Binding fraction for 14 controls and 14 treated samples, every point shown: the treated group is bimodal, which a box plot would hide. (b) Twelve paired before-and-after measurements as a slope graph: all twelve rise. (c) A reliability diagram, 200 cases per bin with 95% intervals: observed frequency is below the predicted probability in every bin, so the model over-predicts.](images/gallery-forms.png)
   <figcaption>The three forms <a href="choosing-a-form/">choosing a form</a> argues for. Panel (a) is the case no script can decide: a box plot here clears every mechanical gate and still hides both the n of 14 and the bimodality, which are the finding.</figcaption>
 </figure>
 
