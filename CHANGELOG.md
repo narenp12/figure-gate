@@ -379,6 +379,8 @@ behind a threshold this project enforces.
 - `choosing-a-form.md` Baselines: the heading is "bars need zero, and no axis
   range is neutral"; a paragraph reports Correll et al.'s Experiment One.
   `SKILL.md`'s dot-plot reason is the misstated ratio.
+- `suggest_fixes.REMEDIES`: the text and snippets of `Axis redundancy`,
+  `Mark ratio` and `Colormap kind` changed.
 
 #### Fixed
 
