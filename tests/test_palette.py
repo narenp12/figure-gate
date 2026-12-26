@@ -775,9 +775,9 @@ def test_severity_zero_is_normal_vision_and_the_ends_are_rejected_cleanly():
     # read at the nearest published tenth, with no interpolation invented
     assert (cp.simulate_anomalous(lin, "deutan", 0.63)
             == cp.simulate_anomalous(lin, "deutan", 0.6))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="protan and deutan only"):
         cp.simulate_anomalous(lin, "tritan", 0.5)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="severity runs 0.0 to 1.0"):
         cp.simulate_anomalous(lin, "protan", 1.4)
 
 

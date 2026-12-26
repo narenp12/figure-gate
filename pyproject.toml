@@ -386,6 +386,7 @@ no_site_packages = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
 filterwarnings = [
     # A missing font family is a real defect in a figure, but in CI the runner
     # simply has no serif installed and the fallback is correct behaviour.
