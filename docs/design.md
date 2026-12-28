@@ -98,9 +98,11 @@ figure. It takes its own severity: an advisory that crashed warns, a hard gate
 that crashed fails, because a gate that measured nothing has not cleared the
 figure.
 
-No gate is known to raise. Twenty adversarial figures, including 3D, polar,
-all-NaN, infinite, and zero-sized ones, found none. The handler is there anyway,
-because these gates read matplotlib internals that are free to move.
+One gate raised on figures this project did not write. Over 382 figures from 190
+scripts in the matplotlib 3.11.1 gallery, `check_series_color` raised on 13
+figures from 8 scripts, because `Path.to_polygons` can return a list where the
+gate expected an array. That is fixed. The gates read matplotlib internals that
+are free to move, so another may raise.
 
 ### A passing row looks the same as an absent one
 
@@ -132,11 +134,11 @@ of them. Four of those styles are published by their authors as accessible under
 colour vision deficiency. The colour gate rejects none of those four, and
 rejects 21 of the 24 that make no such claim.
 
-The same sweep names what does *not* discriminate.
-`check_style_sheet` and `check_fonts` fire on 28 styles out of 28. The first asks
-whether this project's sheet is in effect, and the second asks for Type 42
-embedding; on anyone else's sheet both answers are known in advance. Both rows
-are advisory, and neither is evidence of anything about a figure.
+The same sweep names what does *not* discriminate. `check_fonts` warns on 28
+styles of 28: it asks for Type 42 embedding, which no stock style sets.
+`check_style_sheet` warns on the 11 that move at most one of its keys off stock
+and passes the other 17, having nothing to check. Both rows are advisory, and
+neither is evidence of anything about a figure.
 
 ## What the API promises
 
@@ -149,6 +151,18 @@ enforcement cannot drift apart.
 What is not enforced is the sentence rather than the symbol. The gate checks
 that a changed name appears in `## Unreleased` next to a word admitting a
 change. It cannot check that the sentence describes the change accurately.
+
+## Why there is no file route
+
+Every gate reads matplotlib's artists: a text's font size, a line's width in
+points, a bar's baseline. A PNG or a PDF holds pixels or paths, and a figure
+from R or TikZ never had artists. So the way in from a shell is the script that
+draws the figure, through `--script`, not the file it writes.
+
+An SVG checker was built and archived unmerged on 2026-09-25, at the git tag
+`archive/r-svg-substrate`. It re-derived the gates from SVG elements and shared
+only the constants, so every gate change would have landed twice, and it
+answered only part of the table. Reopening it is a scope decision, not a fix.
 
 ## Design decisions
 
@@ -201,8 +215,8 @@ change. It cannot check that the sentence describes the change accurately.
 
 ???+ note "Gates are tested for their ability to fail"
 
-    The suite is 2789 tests, and each check has one asserting it catches a
-    figure with exactly that defect. The style sheet has its own tests because
+    Each check has a test asserting it catches a figure with exactly that
+    defect. The style sheet has its own tests because
     `#` starts a comment in matplotlib's style format: `grid.color: #e1e0d9`
     parses as an empty value, matplotlib keeps its default, and every other test
     stays green.

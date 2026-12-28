@@ -1099,3 +1099,67 @@ def test_anomalous_severity_rounds_half_up(severity, tenth):
     rgb = (0.2, 0.5, 0.1)
     assert (cp.simulate_anomalous(rgb, "deutan", severity)
             == cp.simulate_anomalous(rgb, "deutan", tenth))
+
+
+# --- every row that does not pass says what to do ----------------------------
+
+# One input per row that can fail or warn, chosen so that row fires.
+UNPASSED_CASES = [
+    (["#F0E442", "#0072B2"], {}),                    # Lightness band
+    (["#777777", "#0072B2"], {}),                    # Chroma floor
+    (["#E69F00", "#E8A00A"], {"all_pairs": True}),   # CVD and normal floor
+    (["#E69F00", "#56B4E9"], {}),                    # Contrast vs surface
+    (["#3182bd", "#deebf7", "#9ecae1"], {"ordinal": True}),  # monotone
+    (["#deebf7", "#dbe9f6", "#3182bd"], {"ordinal": True}),  # dL, end, steps
+]
+UNPASSED_ROWS = {"Lightness band", "Chroma floor", "CVD separation",
+                 "Normal-vision floor", "Contrast vs surface",
+                 "Lightness monotone", "Adjacent dL", "Light-end contrast",
+                 "Step uniformity"}
+
+
+def _unpassed():
+    for colors, kw in UNPASSED_CASES:
+        _, rows = cp.check(colors, **kw)
+        yield from ((name, status, detail) for name, status, detail in rows
+                    if status is not True)
+
+
+def test_the_unpassed_cases_reach_every_row():
+    """The test below is only as wide as its inputs."""
+    reached = {name.split(" (")[0] for name, _, _ in _unpassed()}
+    assert reached == UNPASSED_ROWS, UNPASSED_ROWS ^ reached
+
+
+def test_every_row_that_does_not_pass_names_a_fix():
+    """Six rows failed with a measurement and no action. A reader at a red
+    build then has to find the guide to learn what the number asks for."""
+    bare = [(name, detail) for name, _, detail in _unpassed()
+            if "  [FIX] " not in detail]
+    assert not bare, bare
+
+
+def test_a_categorical_fix_does_not_talk_about_a_ramp():
+    """`re-step the ramp` reached categorical palettes, which have no ramp."""
+    for colors, kw in UNPASSED_CASES:
+        if kw.get("ordinal"):
+            continue
+        _, rows = cp.check(colors, **kw)
+        for name, _, detail in rows:
+            assert "ramp" not in detail and "re-step" not in detail, (
+                name, detail)
+
+
+def test_cli_table_details_start_in_one_column():
+    """The name column was 28 wide and `Normal-vision floor (all-pairs)` is
+    31, so that row's detail started three columns late."""
+    import subprocess
+    import sys
+    script = str(__import__("pathlib").Path(cp.__file__))
+    run = subprocess.run([sys.executable, script, ",".join(SERIES),
+                          "--pairs", "all"], capture_output=True, text=True)
+    rows = [line for line in run.stdout.splitlines()
+            if line.lstrip().startswith("[")]
+    details = [d for _, _, d in cp.check(SERIES, all_pairs=True)[1]]
+    starts = {line.index(d) for line, d in zip(rows, details)}
+    assert len(rows) == len(details) and len(starts) == 1, run.stdout

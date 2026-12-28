@@ -124,11 +124,11 @@ A `[WARN]` row still exits 0. Advisory rows report; they do not gate.
 
     ```text
     Palette (categorical, surface #ffffff): 3 slots
-      [PASS] Lightness band               all 3 inside L 0.43-0.77
-      [PASS] Chroma floor                 all 3 >= 0.1
-      [PASS] CVD separation (all-pairs)   worst #E69F00 vs #009E73 dE 20.7 (protan at severity 1.0) - tritan 12.2
+      [PASS] Lightness band                  all 3 inside L 0.43-0.77
+      [PASS] Chroma floor                    all 3 >= 0.1
+      [PASS] CVD separation (all-pairs)      worst #E69F00 vs #009E73 dE 20.7 (protan at severity 1.0) - tritan 12.2
       [PASS] Normal-vision floor (all-pairs) worst #56B4E9 vs #009E73 dE 31.5
-      [WARN] Contrast vs surface          under 3.0:1, each needs a visible direct label: [('#E69F00', 2.25), ('#56B4E9', 2.31)]
+      [WARN] Contrast vs surface             under 3.0:1: [('#E69F00', 2.25), ('#56B4E9', 2.31)]  [FIX] give each a visible direct label
 
       -> ALL CHECKS PASS (with advisories - act on the WARN rows)
     ```
@@ -164,7 +164,7 @@ under 4pt, and the row warns.
 a REPL prints as `np.float64(1.38...)` on numpy 2. It compares and computes like
 a float everywhere it matters.
 
-For all eighteen venue widths, see [Venue widths](cli.md#venue-widths). Verify one
+For all twenty-one venue widths, see [Venue widths](cli.md#venue-widths). Verify one
 against `\the\textwidth` in your own document before you trust it.
 
 ## Attach alt text
@@ -188,6 +188,20 @@ PNG, which warns on a PDF save and is rejected outright by SVG.
 The row passes at 60 characters or more. If your document's caption already
 carries the description, you can leave the row: it is advisory and never fails
 a build.
+
+## Block a build on accessibility
+
+Run the script that draws the figure in strict mode, as a build step:
+
+```bash
+python check_figure.py --script plot.py --strict-accessibility
+```
+
+It exits 1 on a missing description or a mark under 3:1. Run it from CI or a
+commit hook, not from the instructions given to a coding agent: an agent can
+skip an instruction. Someone still has to read the description, because the row
+checks its length and not its truth.
+[Strict accessibility](gates.md#strict-accessibility) lists what is not measured.
 
 ## Read one row, or call one gate
 

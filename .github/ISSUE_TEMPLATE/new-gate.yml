@@ -6,9 +6,10 @@ body:
     attributes:
       value: >-
         CONTRIBUTING.md sets the bar: a named failure, a test proving the gate
-        fails, and a test proving it does not over-fire. The three fields below
-        are those three things. A proposal without the third is the one that
-        ships a gate people learn to skip.
+        fails, a test proving it does not over-fire, and a corpus diff. The
+        three fields below are the first three; the diff comes with the pull
+        request. A proposal without the third is the one that ships a gate
+        people learn to skip.
 
   - type: textarea
     id: failure

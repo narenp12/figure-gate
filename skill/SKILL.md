@@ -117,7 +117,8 @@ Three cases come up most:
 - At n under about 30, use a strip or dot plot showing every point, because a
   box hides n and hides bimodality.
 - When a comparison's baseline is not meaningful, use a dot plot rather than a
-  bar with the axis cut, because length needs a zero and position does not.
+  bar with the axis cut, because a cut axis misstates the ratios bar lengths
+  draw, and points draw none.
 - For paired measurements, use a slope graph or the differences themselves,
   because two bars throw the pairing away.
 
@@ -267,6 +268,11 @@ crosses. A pair under the CVD floor passes when a dash, marker, hatch or mark
 type also separates it. Without it, a figure on matplotlib's default `tab10`
 cycle passes every composition row while its orange and green sit at CAM02-UCS
 ΔE 1.6 under protanopia, against a floor of 10.5.
+
+**Strict accessibility is opt-in.** `--script plot.py --strict-accessibility`
+fails a missing description and any mark under 3:1 on its background, where a
+direct label is no excuse. Do not report a pass as "accessible": the row checks
+a description's length, not its truth.
 
 **WARN is not FAIL.** A sub-3:1 hue is legal *if* it carries a visible direct
 label, and a saturated panel is fine *if* it is a heatmap. Read the row and

@@ -113,6 +113,9 @@ NOT_A_THRESHOLD = {
         "whether a panel passes",
     ("check_figure.py", "check_ink", "np.abs(nm2 - m2).sum() < 0.5"):
         "the same tolerance, for the other centroid",
+    ("check_figure.py", "check_series_color", "max_per_panel < 2"):
+        "a pair needs two hues; this is the count below which the row has "
+        "nothing to separate, not a floor anyone chose",
     ("check_figure.py", "check_overplotting", "n < 2"):
         "`n` is `len(xy)` one line up, so this is the emptiness guard the "
         "shape rule recognises everywhere it is not read through a name",

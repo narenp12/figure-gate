@@ -20,10 +20,10 @@ import check_palette as cp
 # Checked here and skipped per test, not with `pytest.importorskip` at module
 # scope. That raises during collection, so the module contributes zero tests
 # rather than skipped ones, and CI, which never installs the dev group, would
-# collect fewer tests than a machine with cmasher. The count
-# `test_the_stated_test_count_is_the_real_one` holds the docs to would then
-# differ by machine. A collected-and-skipped test is visible in the count and in
-# the summary; a module that never collected is neither.
+# collect fewer tests than a machine with cmasher, and say nothing about it.
+# A collected-and-skipped test is visible in the summary; a module that never
+# collected is not. `test_no_test_module_skips_at_import` holds every file to
+# this.
 HAVE_CMASHER = importlib.util.find_spec("cmasher") is not None
 
 pytestmark = pytest.mark.skipif(
