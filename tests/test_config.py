@@ -221,7 +221,7 @@ def test_one_bad_key_changes_nothing(tmp_path):
         LINE_FLOOR_PT = 2.0
         NOT_A_FLOOR = 1
     """)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="'NOT_A_FLOOR', which names no threshold"):
         cf.load_config(path)
     assert (cf.TYPE_FLOOR_PT, cf.LINE_FLOOR_PT) == before
 
