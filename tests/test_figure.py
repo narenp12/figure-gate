@@ -7782,7 +7782,6 @@ def test_a_failing_contrast_does_not_print_as_its_limit():
 @pytest.mark.parametrize("scale", [1.0, 0.74, 0.5])
 def test_the_type_floor_names_a_size_that_clears_it(scale):
     """"Cut words" was the whole fix, and no number of words moves a size."""
-    import re
     def row(size):
         fig, ax = plt.subplots(figsize=(4, 3))
         ax.set_axis_off()
