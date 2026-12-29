@@ -18,8 +18,9 @@ or inferential result it rests on, so you can argue with it on those terms.
 
 ## The ordering everything else follows
 
-Cleveland and McGill (1984) measured how accurately people read the same
-quantity encoded different ways. Their ordering, most accurate first, is six
+Cleveland and McGill (1984) hypothesized how accurately people read the same
+quantity encoded different ways, and tested part of it: position against length,
+and position against angle. Their ordering, most accurate first, is six
 ranks and not seven:
 
 1. Position along a common scale
@@ -35,10 +36,13 @@ carries identity, which is a different question from how accurately a magnitude
 can be read off it.
 
 Almost every rule below is a corollary of one instruction: **move the reader's
-judgement up the list.** A dot plot beats a bar because position beats length.
-Small multiples beat grouped bars because identical non-aligned scales beat
-comparing lengths across a gap. A pie loses because angle and area both rank
-below position.
+judgement up the list.** A stacked bar loses because its upper segments are read
+as lengths. A pie loses because angle and area both rank below position.
+
+The list does not rank a dot plot over a bar. The paper takes bars on one
+baseline, grouped bars included, to be read mainly by position along a common
+scale. A dot plot is still the safer form where zero is not meaningful, because
+its axis can start anywhere.
 
 Color saturation sits at the bottom, and hue is off the list. Color identifies
 series, and `check_palette.py` exists because that channel has to survive a
@@ -59,6 +63,7 @@ reader who sees it differently.
 | Parts of a whole, 2 parts | one number in the caption | pie |
 | Parts of a whole, many parts | small multiples of proportions | stacked bar, pie |
 | Data and a fitted model | data as marks, model as one line | both as lines |
+| Predicted probabilities and outcomes | reliability diagram with counts per bin | a curve with no counts |
 | Two continuous variables, large n | hexbin or 2-D density | smaller markers |
 | Ordered steps of one quantity | lightness ramp (viridis) | several hues |
 | A second unit for the same values | axis relabel with no data of its own | twin axis with data |
@@ -146,12 +151,14 @@ comparison is the point, make the comparison the thing on the axis.
 ## Small multiples over grouped bars
 
 Beyond about three series in three groups, a grouped bar chart asks the reader
-to compare lengths that are not adjacent and do not share a baseline position.
-That is rank 3 crossed with rank 2, done repeatedly.
+to compare bars that stand apart. They share a scale, but Cleveland and McGill
+found that errors grew as the gap between the two bars went from 0 to 2.8 to
+5.6cm.
 
 Faceting, also called trellising or conditioning (Wickham, 2010), splits the
-same comparison into panels on identical scales, which is rank 2 done once per
-panel.
+data into panels on identical scales and puts the bars being compared next to
+each other. Comparisons between panels are rank 2, so facet on the variable the
+reader compares least.
 
 Panels share their axis furniture: one tick column, one axis label.
 `check_figure.py` gates that separately as Axis redundancy.
@@ -208,12 +215,18 @@ reproduced or argued with.
 
 ## Uncertainty: say which kind, and put it on the estimand
 
-Name every interval on a figure in the caption, because SD, SE, and CI are three
-different objects and the drawing is identical:
+Name every interval on a figure in the caption, because these are five different
+objects and the drawing is identical:
 
 - **SD** describes the spread of the observations. It does not shrink with n.
 - **SE** describes the precision of the estimate. It shrinks as `1/sqrt(n)`.
 - **CI** is an interval procedure with a stated coverage. Give the level.
+- **Credible interval** holds the parameter with a stated posterior probability,
+  given the model and the prior. Give the level, and say whether it is
+  equal-tailed or highest-density.
+- **Prediction interval** covers a new observation, not the mean. It does not
+  shrink to zero with n. For the mean of a normal sample it is `sqrt(n + 1)`
+  times as wide as the CI at the same level: 5.1 times at n = 25.
 
 **Overlapping confidence intervals are not a significance test.**
 For independent estimates, non-overlapping 95% intervals do imply a difference
@@ -225,6 +238,27 @@ because the standard error of a difference is `sqrt(se_a^2 + se_b^2)`, not `se_a
 If the comparison between two groups is the figure's job, plot the
 **difference** and its interval. That is one reading of position on a common
 scale, instead of a comparison the reader has been quietly asked to do wrong.
+
+## Calibration: show how many cases each point rests on
+
+A reliability diagram plots observed event frequency against predicted
+probability. A calibrated model lies on the diagonal, up to sampling noise.
+
+- **Say which probability is on x.** For the probability of one event, a curve
+  below the diagonal everywhere is over-prediction. Overconfidence is a curve
+  above the diagonal at low probabilities and below it at high ones. When x is
+  the confidence in the predicted class, below the diagonal is overconfidence.
+- **Plot each bin at its mean prediction, not its midpoint.** In a calibrated
+  model the expected frequency in a bin equals the mean prediction there. If the
+  cases crowd one side of the bin, the midpoint moves the point off the
+  diagonal.
+- **Give the count per bin, and an interval on each point.** A histogram of the
+  predictions under the panel shows the counts. A confidence interval goes round
+  the point. A consistency band is computed as if the model were calibrated, and
+  goes round the diagonal. Say which one is drawn.
+- **State the binning rule.** On one set of rain forecasts, 9, 10 and 11
+  equal-width bins gave "drastically distinct" diagrams (Dimitriadis et al.,
+  2020). Their CORP diagram sets the bins by isotonic regression instead.
 
 ## Overplotting
 
@@ -256,8 +290,10 @@ unrelated hues.
 When the reader's job is to judge **rates of change**, the aspect ratio is a
 data choice rather than a layout choice. Cleveland's banking to 45 degrees, which
 chooses the height-to-width ratio so the typical line segment sits near 45
-degrees, is where slope discrimination is most accurate. A cycle that is obvious
-in one aspect ratio disappears in another.
+degrees, is a starting point and not an optimum: a wider experiment found that
+errors in comparing slopes "are not minimized around 45°" in general (Talbot,
+Gerth & Hanrahan, 2012). A cycle that is obvious in one aspect ratio disappears
+in another.
 
 **The failure is a resolution failure.** Take a saw wave whose decay limbs
 alternate between two rates, one exactly twice the other. At 2.4 x 5.2 inches the
@@ -323,6 +359,11 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Correll, M., Bertini, E. & Franconeri, S. (2019). Truncating the y-axis:
   threat or menace? arXiv:1907.02035v2. doi:10.48550/arXiv.1907.02035. Axis
   truncation and perceived effect size in bars and lines.
+- Dimitriadis, T., Gneiting, T. & Jordan, A. I. (2020). Evaluating
+  probabilistic classifiers: reliability diagrams and score decompositions
+  revisited. arXiv:2008.03033v1. doi:10.48550/arXiv.2008.03033. How the choice
+  of bins changes a reliability diagram, and consistency against confidence
+  bands.
 - Heer, J. & Agrawala, M. (2006). Multi-scale banking to 45 degrees. *IEEE
   Transactions on Visualization and Computer Graphics* 12(5), 701-708.
   doi:10.1109/TVCG.2006.163. The "slopeless lines" the gate drops, and the
@@ -330,6 +371,10 @@ the median slope needed a cull to read it as banked; arc length needs none.
 - Talbot, J., Gerth, J. & Hanrahan, P. (2011). Arc length-based aspect ratio
   selection. *IEEE Transactions on Visualization and Computer Graphics* 17(12),
   2276-2282. doi:10.1109/TVCG.2011.167. The criterion the gate banks by.
+- Talbot, J., Gerth, J. & Hanrahan, P. (2012). An empirical model of slope ratio
+  comparisons. *IEEE Transactions on Visualization and Computer Graphics*
+  18(12), 2613-2620. doi:10.1109/TVCG.2012.196. Slope-comparison errors are not,
+  in general, lowest near 45°.
 - Tonglet, J., Zimny, J., Tuytelaars, T. & Gurevych, I. (2026). Is this chart
   lying to me? Automating the detection of misleading visualizations. *ACL
   2026*. arXiv:2508.21675v3. doi:10.48550/arXiv.2508.21675. The Misviz linter

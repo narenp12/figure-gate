@@ -133,6 +133,14 @@ def test_the_venue_table_states_the_widths_the_dict_holds():
     assert cli_venue_table() == pytest.approx(dict(cf.VENUE_WIDTH_PT))
 
 
+@pytest.mark.parametrize("venue, paper_pt", [
+    ("article-letter", 8.5 * 72.27), ("article-a4", 210 / 25.4 * 72.27)])
+def test_an_article_row_is_the_width_the_class_sets(venue, paper_pt):
+    """size10.clo caps `\\textwidth` at 345pt, or the paper less 2in when that
+    is narrower. The a4 row held 418.25, which is what `geometry` sets."""
+    assert cf.VENUE_WIDTH_PT[venue] == min(345.0, paper_pt - 2 * 72.27)
+
+
 def test_the_venue_table_states_each_width_in_inches():
     """The second column, at the same two decimals `--venues` prints."""
     for venue, pt in cli_venue_table().items():
@@ -140,4 +148,24 @@ def test_the_venue_table_states_each_width_in_inches():
             [c.strip() for c in line.strip().strip("|").split("|")]
             for line in CLI_TEXT.splitlines()
             if line.startswith(f"| {venue} |"))
-        assert float(cells[2]) == round(pt / 72, 2), venue
+        assert float(cells[2]) == cf._round_down(pt / 72, 2), venue
+
+
+@pytest.mark.parametrize("venue", sorted(cf.VENUE_WIDTH_PT))
+def test_the_printed_width_does_not_shrink_a_one_point_line(venue):
+    """`icml` at 6.78in, rounded to nearest, printed a 1pt line at 0.99pt."""
+    row = re.search(rf"^\| {venue} \| [\d.]+ \| ([\d.]+) \|", CLI_TEXT, re.M)
+    fig = plt.figure(figsize=(float(row[1]), 3))
+    scale = cf.page_scale(fig, venue=venue)
+    plt.close(fig)
+    assert not cf._below_floor(1.0 * scale, cf.LINE_FLOOR_PT)
+
+
+def test_the_venues_flag_prints_the_widths_the_table_does():
+    out = subprocess.run([sys.executable, str(SCRIPTS / "check_figure.py"),
+                          "--venues"], capture_output=True, text=True,
+                         check=True).stdout
+    printed = dict(re.findall(r"^  ([\w-]+) +[\d.]+ pt +\(([\d.]+) in\)", out, re.M))
+    assert printed == dict(re.findall(
+        r"^\| ([\w-]+) \| [\d.]+ \| ([\d.]+) \|", CLI_TEXT, re.M))
+    assert len(printed) == len(cf.VENUE_WIDTH_PT)

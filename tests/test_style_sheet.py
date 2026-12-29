@@ -183,7 +183,7 @@ def test_type_sizes_clear_the_floor_at_scale_one():
 
 
 def test_the_sheet_embeds_fonts_as_type_42():
-    """Matplotlib defaults to Type 3 and IEEE PDF eXpress rejects the upload.
+    """Matplotlib defaults to Type 3, which some venues do not accept.
     `check_fonts` can only warn about this, because it reads global rcParams
     rather than anything a figure carries — so the hard gate lives here, on the
     one artifact this repo actually controls."""

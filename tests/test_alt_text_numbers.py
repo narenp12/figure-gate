@@ -393,6 +393,11 @@ def check_forms_group_size(fig):
     return float(sizes.pop())
 
 
+def check_forms_cases_per_bin(fig):
+    """The count on panel (c)'s axis label."""
+    return float(re.search(r"(\d+) per bin", fig.axes[2].get_xlabel())[1])
+
+
 def check_uncertainty_crossing(fig):
     """Where the two learning curves swap places.
 
@@ -466,6 +471,47 @@ def check_density_scatter_points(fig):
     """Marks in panel (a), across both genotypes."""
     panel = _data_axes(fig)[0]
     return float(sum(len(coll.get_offsets()) for coll in panel.collections))
+
+
+def _keyed_masses(fig):
+    """`{mass: drawn area}` from panel (a)'s size key."""
+    legend = _data_axes(fig)[0].get_legend()
+    return {float(text.get_text().split()[1]): handle.get_markersize() ** 2
+            for text, handle in zip(legend.get_texts(), legend.legend_handles)
+            if text.get_text().endswith(" ng")}
+
+
+def check_density_smallest_keyed_mass(fig):
+    return min(_keyed_masses(fig))
+
+
+def check_density_largest_keyed_mass(fig):
+    return max(_keyed_masses(fig))
+
+
+def _at_risk(fig):
+    """`{arm: {month: count}}`, read off the table under the axis."""
+    rows, names = {}, {}
+    for text in fig.axes[0].texts:
+        y = text.get_position()[1]
+        if text.get_text().startswith("at risk, "):
+            names[y] = text.get_text().removeprefix("at risk, ")
+        elif text.get_text().isdigit():
+            rows.setdefault(y, {})[float(text.xy[0])] = int(text.get_text())
+    return {names[y]: counts for y, counts in rows.items()}
+
+
+def check_survival_count_spacing(fig):
+    gaps = {float(d) for row in _at_risk(fig).values()
+            for d in np.diff(sorted(row))}
+    assert len(gaps) == 1, gaps
+    return gaps.pop()
+
+
+def check_survival_arm_size(fig):
+    sizes = {row[0.0] for row in _at_risk(fig).values()}
+    assert len(sizes) == 1, sizes
+    return float(sizes.pop())
 
 
 def check_density_binned_points(fig):
@@ -677,6 +723,7 @@ CHECKED = {
     ("gallery-forms", "twelve"): check_forms_pairs_that_rise,
     ("gallery-forms", "Twelve"): check_forms_pair_count,
     ("gallery-forms", "14"): check_forms_group_size,
+    ("gallery-forms", "200"): check_forms_cases_per_bin,
     ("gallery-field", "6000"): check_field_step_count,
     ("gallery-field", "-1.75"): check_field_start_x,
     ("gallery-field", "2.15"): check_field_start_y,
@@ -691,6 +738,10 @@ CHECKED = {
     ("gallery-schematic", "four"): check_schematic_stage_count,
     ("gallery-orbit", "3.83"): check_orbit_period_three_window,
     ("gallery-uncertainty", "40"): check_uncertainty_crossing,
+    ("gallery-density", "0.5"): check_density_smallest_keyed_mass,
+    ("gallery-density", "2.0"): check_density_largest_keyed_mass,
+    ("gallery-survival", "5"): check_survival_count_spacing,
+    ("gallery-survival", "90"): check_survival_arm_size,
     ("gallery-counts", "812"): check_counts_total,
     ("gallery-counts", "268"): check_counts_modal_height,
     ("gallery-counts", "2.0"): check_counts_modal_bin_low,
@@ -709,12 +760,19 @@ CHECKED = {
     ("gallery-abundance", "0.55"): check_abundance_tallest_lower_airway,
     ("gallery-dose-response", "two"): check_dose_response_agonist_count,
     ("gallery-dose-response", "0.4"): check_dose_response_a_half_max,
-    ("gallery-dose-response", "6"): check_dose_response_b_half_max,
+    ("gallery-dose-response", "5.9"): check_dose_response_b_half_max,
 }
 
 # Numbers no resolver places, each with the reason. Anything here is a claim
 # nothing checks, so the set is meant to stay small and boring.
 UNCHECKED = {
+    ("gallery-forms", "95"): "the intervals' level, tested by "
+                             "`test_the_reliability_intervals_are_wilson_at_"
+                             "the_stated_count`",
+    ("gallery-uncertainty", "95"): "the band's level, tested by "
+                                   "`test_the_band_is_the_interval_it_says`",
+    ("gallery-uncertainty", "ten"): "the training draws behind each mean, "
+                                    "tested by the same",
     ("gallery-encoding", "3"): "the exponent in z^3 - 1, part of the "
                                "function's name rather than a measurement",
     ("gallery-encoding", "2"): "the exponent in (z^2 - 1)/(z^2 + i/2), the "
@@ -838,3 +896,110 @@ def _close_figures():
 def _unused():
     """`pathlib` is imported for the module docstring's paths in failures."""
     return pathlib.Path(__file__)
+
+
+# --- claims with no number in them -------------------------------------------
+# Each of these sentences was false, or had nothing behind it, while every
+# number beside it resolved.
+
+def test_the_reliability_curve_is_under_the_diagonal_in_every_bin():
+    """"Below in every bin" is over-prediction. Overconfidence is a curve above
+    the diagonal at low probabilities and below it at high ones."""
+    fig, alt = figures()["gallery-forms"]
+    curve = [line for line in fig.axes[2].lines if line.get_marker() == "o"][0]
+    predicted, observed = curve.get_data()
+    assert (np.asarray(observed) < np.asarray(predicted)).all()
+    assert "over-predicts" in alt and "overconfident" not in alt
+
+
+def test_the_reliability_intervals_are_wilson_at_the_stated_count():
+    """Every frequency is a whole number of `n` cases, and each interval's ends
+    are where the score test at z = 1.96 meets it."""
+    fig, _alt = figures()["gallery-forms"]
+    n = check_forms_cases_per_bin(fig)
+    curve = [line for line in fig.axes[2].lines if line.get_marker() == "o"][0]
+    observed = np.asarray(curve.get_ydata())
+    assert np.allclose(observed * n, np.round(observed * n))
+    for p, segment in zip(observed, fig.axes[2].collections[0].get_segments()):
+        for end in segment[:, 1]:
+            assert abs(p - end) == pytest.approx(
+                1.96 * (end * (1 - end) / n) ** 0.5, abs=1e-9)
+
+
+def test_the_band_is_the_interval_it_says():
+    """A 95% t interval over ten draws is 2.262 SD / sqrt(10) either side."""
+    fig, alt = figures()["gallery-uncertainty"]
+    assert "95% confidence interval for the mean over ten training draws" in alt
+    ax = fig.axes[0]
+    for line, band in zip(ax.lines, ax.collections):
+        n, mid = (np.asarray(v, dtype=float) for v in line.get_data())
+        edges = band.get_paths()[0].vertices
+        half = np.array([np.ptp(edges[edges[:, 0] == x][:, 1]) / 2 for x in n])
+        assert np.allclose(half, 2.262 * 1.25 * mid / np.sqrt(n) / 10 ** 0.5)
+
+
+def test_the_size_key_is_drawn_at_the_scale_of_the_marks():
+    fig, _alt = figures()["gallery-density"]
+    keyed = _keyed_masses(fig)
+    per_ng = {round(area / mass, 6) for mass, area in keyed.items()}
+    assert len(per_ng) == 1, keyed
+    sizes = np.concatenate([c.get_sizes() for c in fig.axes[0].collections])
+    assert min(keyed.values()) <= sizes.min() <= sizes.max() <= max(keyed.values())
+
+
+def _survival_at(line, when):
+    xs, ys = (np.asarray(v) for v in line.get_data())
+    return ys[np.searchsorted(xs, when, side="right") - 1]
+
+
+def test_the_treated_arm_stays_above_after_the_first_week_and_not_before():
+    fig, _alt = figures()["gallery-survival"]
+    treated, control = _curve(fig, "treated"), _curve(fig, "control")
+    week = 7 / 30.44
+    last = min(np.max(treated.get_xdata()), np.max(control.get_xdata()))
+    late, early = np.linspace(week, last, 20001), np.linspace(0, week, 2001)
+    assert (_survival_at(treated, late) > _survival_at(control, late)).all()
+    assert (_survival_at(treated, early) < _survival_at(control, early)).any()
+
+
+def test_the_at_risk_counts_are_the_ones_the_curves_imply():
+    """Everyone not yet dead or censored. Event times are continuous, so each
+    step of a curve is one death."""
+    fig, _alt = figures()["gallery-survival"]
+    ax = fig.axes[0]
+    for arm, row in _at_risk(fig).items():
+        line = _curve(fig, arm)
+        deaths = np.asarray(line.get_xdata())[1:-1]
+        ticks = [other for other in ax.lines if other.get_marker() == "|"
+                 and other.get_color() == line.get_color()][0]
+        gone = np.concatenate([deaths, np.asarray(ticks.get_xdata())])
+        assert row == {m: row[0.0] - int((gone < m).sum()) for m in row}, arm
+
+
+def test_the_trend_map_fades_the_cells_under_twice_their_standard_error():
+    """The mask read a "noise" field that ran negative, so 812 of 2501 cells
+    were solid whatever their trend."""
+    fig, _alt = figures()["gallery-trendmap"]
+    _lon, _lat, trend, se = gallery.trend_field()
+    assert se.min() > 0
+    alpha = np.asarray(fig.axes[0].collections[0].get_alpha())
+    assert ((alpha == 1.0) == (np.abs(trend) > 2 * se).ravel()).all()
+    assert 0 < (alpha == 1.0).sum() < alpha.size
+
+
+def test_the_hill_curves_are_least_squares_fits_to_the_points():
+    """A nudge to either parameter must raise the squared error. The curves
+    that generated the points, drawn here until this test, fail it."""
+    fig, _alt = figures()["gallery-dose-response"]
+    lines = fig.axes[0].lines
+    for points, curve in zip(lines[::2], lines[1::2]):
+        d, y = (np.asarray(v) for v in points.get_data())
+        x, h = (np.asarray(v) for v in curve.get_data())
+        slope, at_one = np.polyfit(np.log(x), np.log(h / (100 - h)), 1)
+        ec50 = np.exp(-at_one / slope)
+
+        def sse(e, n, d=d, y=y):
+            return float(np.sum((y - 100 / (1 + (e / d) ** n)) ** 2))
+        best = sse(ec50, slope)
+        assert all(best < sse(ec50 * a, slope * b)
+                   for a, b in ((1.01, 1), (0.99, 1), (1, 1.01), (1, 0.99)))

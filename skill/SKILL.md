@@ -61,7 +61,8 @@ Then set two things and nothing else:
 2. Set `CONTENT_WIDTH_PT` at the top of `check_figure.py` to the usable width,
    in points, of the page the figure lands in. Render one page, place a
    full-width figure, and measure. Within about 5% is fine: the error moves the
-   measured type and stroke sizes by the same 5%.
+   measured type and stroke sizes by the same 5%, so keep both that far clear of
+   their floors.
 
 The second of those is one copy's setting. When more than one person authors the
 figures, or a build has to agree with them, write the thresholds in a
@@ -148,7 +149,8 @@ it was decoration.
 
 Dashing means something specific: *unobserved*, *projected*, or *threshold*. A
 true-but-unknown curve is dashed because it is unknown. A guide ring is not,
-because "this is a cycle" is not a hedge.
+because "this is a cycle" is not a hedge. The one exception is a dash that tells
+two series apart, which needs a legend or a direct label naming both.
 
 **5. Compose deliberately.** Every gate in this skill is an *elimination* gate.
 Each one forbids a single enumerated failure, and none of them ever looks at the
@@ -315,8 +317,8 @@ every other, and the first six slots clear that. The worst pair is `#0072B2` vs
 `#CC79A7` at ΔE 12.8 under protanopia, against a target of 10.5. That limit used
 to read five, because the sixth measured 7.9 against a target of 8 in OKLab,
 whose distances have no calibrated threshold, and the two spaces do not agree
-on which pair is worst. There is no seventh series hue either: a generated
-one is indistinguishable from an existing slot under simulated color blindness.
+on which pair is worst. Six is what the published palette leaves once black is
+the ink and yellow is held out. It is a chosen limit, not a measured one.
 
 `figure.mplstyle` sets `axes.prop_cycle` to the six series slots, so a figure
 built on the sheet is on the right palette without anyone remembering to say so.
@@ -405,7 +407,7 @@ always know what you wrote in the document.
 
 **Skip the measuring when the venue is a known one.** `audit(fig,
 venue="neurips")` measures against that class file's `\textwidth`, and
-`python check_figure.py --venues` lists what it knows, eighteen of them. A
+`python check_figure.py --venues` lists what it knows, twenty-one of them. A
 project that wrote its venue in a configuration file need not pass it per call.
 Verify against
 `\the\textwidth` in your own document before trusting one for anything that
@@ -434,14 +436,18 @@ gridline that drops out costs the reader a reference, and a curve that drops out
 costs them the finding.
 
 **Embed fonts as Type 42.** matplotlib defaults `pdf.fonttype` to 3, which
-some publishers refuse at upload; `references/style-guide.md` names them.
+some venues do not accept; `references/style-guide.md` names two.
 `figure.mplstyle` sets it, and the Fonts row warns when it is not in effect. The
 figure renders identically either way, so nothing on screen shows it.
 
 **If text does not fit, cut the text.** "Acquisition function ranks the
 candidate molecules" becomes "Rank every candidate." The caption carries the
-rest. Shrinking type to fit is how a figure ends up rendering at 6pt on a
+rest. Shrinking type to fit is how a figure ends up unreadable on a
 lecture-hall screen while looking fine on your monitor.
+
+**The 6pt floor is for print.** It comes from journals, and a slide is read from
+the back of a room. Raise `TYPE_FLOOR_PT` for slides. This guide has no measured
+number for them.
 
 ## Wire the gates into the build
 
@@ -476,7 +482,8 @@ the styling rules apply. It is built on Cleveland and McGill's ordering of the
 elementary perceptual tasks, with the statistical results behind the rules that
 matter most for teaching material: what a box plot hides at small n, why a cut
 baseline misstates every ratio, why two bars are the wrong form for paired data,
-and why overlapping confidence intervals are not a significance test.
+why overlapping confidence intervals are not a significance test, and what a
+reliability diagram has to show.
 
 `references/style-guide.md` is the full guide: the measurements behind every
 threshold, the named failures each rule prevents, the palette tables with

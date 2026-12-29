@@ -45,7 +45,8 @@ __all__ = [
     "MACHADO",
     "ANOMALOUS_SEVERITIES", "simulate_anomalous", "delta_e", "oklab_distance",
     "CMAP_SAMPLES", "CMAP_QUALITATIVE_N", "CMAP_SPAN_MIN",
-    "CMAP_BACKTRAVEL_MAX", "CMAP_WRAP_DE_MAX", "NOT_CONFIGURABLE",
+    "CMAP_BACKTRAVEL_MAX", "CMAP_WRAP_DE_MAX", "CMAP_CENTER_CHROMA_MAX",
+    "NOT_CONFIGURABLE",
     "cmap_back_travel", "cmap_kind",
     "cmap_back_travel_rgb", "cmap_kind_rgb", "CHROMA_MIN", "CVD_TARGET",
     "NORMAL_FLOOR", "CONTRAST_MIN", "ORDINAL_DL_MIN",
@@ -175,8 +176,9 @@ def _mul3(m: Sequence[Sequence[float]],
 def _post_adapt(rgb: Sequence[float], f_l: float) -> tuple[float, float, float]:
     """CIECAM02's nonlinear response compression, odd-symmetric about zero.
 
-    The sign handling is not decoration: a saturated hue leaves one HPE channel
-    negative, and raising a negative to 0.42 is a domain error.
+    No sRGB colour leaves an HPE channel negative. The sign handling keeps an
+    out-of-gamut input from a domain error, since a negative has no real 0.42
+    power.
     """
     out = []
     for x in rgb:
@@ -592,6 +594,12 @@ CMAP_BACKTRAVEL_MAX = 0.02  # backward lightness travel, as a fraction of the sp
 # diverging map, BrBG, wraps at 27.963. Any value between 0.4 and 27 sorts the
 # registry the same way, so the number is a placement, not a fit.
 CMAP_WRAP_DE_MAX = 1.0
+# The most OKLab chroma a colour may have and still be the neutral centre of a
+# diverging map cut to unequal arms. Placed in a gap measured on matplotlib
+# 3.11.1: its named diverging maps peak at 0.082 (Spectral, RdYlGn), and the
+# whole maps that turn once away from the middle, which are not diverging, start
+# at 0.141 (ocean), then jet, cool and spring at 0.215 to 0.281.
+CMAP_CENTER_CHROMA_MAX = 0.10
 
 # Uppercase numbers here that are not thresholds, and the reason each is not.
 # `check_figure.load_config` reads this through the sibling import and refuses a
@@ -644,9 +652,12 @@ def cmap_kind(samples: Sequence[str]) -> str:
     """Classify hex samples as `qualitative`, `sequential`, `diverging`,
     `cyclic` or `misc`.
 
-    `misc` is the failure: the lightness reverses, or its span is flat, or its
-    halves are monotone and its ends match neither cyclic nor diverging. A
-    colormap in that state encodes nothing the reader can order.
+    `misc` is the failure: the lightness span is flat, or the lightness turns
+    more than once, or it turns once away from the middle at a saturated
+    colour. A colormap in that state encodes nothing the reader can order.
+
+    A diverging map cut to unequal arms (`RdBu` from 0.3 to 1.0) turns away
+    from the middle at its neutral centre, and is read as diverging.
 
     Fewer than `CMAP_QUALITATIVE_N = 40` samples is read as a set of category
     colours rather than a ramp, and gated on separation instead.
@@ -658,10 +669,16 @@ def cmap_kind(samples: Sequence[str]) -> str:
         One of `"qualitative"`, `"sequential"`, `"diverging"`, `"cyclic"` or
         `"misc"`.
     """
-    if len(samples) < CMAP_QUALITATIVE_N:
+    return _kind([hex_to_linear(h) for h in samples])
+
+
+def _kind(linear: Sequence[tuple[float, float, float]]) -> str:
+    """`cmap_kind` on linear-light samples."""
+    if len(linear) < CMAP_QUALITATIVE_N:
         return "qualitative"
 
-    ls = [linear_to_oklab(hex_to_linear(h))[0] for h in samples]
+    labs = [linear_to_oklab(rgb) for rgb in linear]
+    ls = [lab[0] for lab in labs]
 
     if max(ls) - min(ls) < CMAP_SPAN_MIN:
         return "misc"
@@ -669,10 +686,14 @@ def cmap_kind(samples: Sequence[str]) -> str:
     if _back_travel(ls) < CMAP_BACKTRAVEL_MAX:
         return "sequential"
 
-    half = len(ls) // 2
-    if (_back_travel(ls[:half + 1]) < CMAP_BACKTRAVEL_MAX
-            and _back_travel(ls[half:]) < CMAP_BACKTRAVEL_MAX):
-        wrap = delta_e(hex_to_linear(samples[0]), hex_to_linear(samples[-1]))
+    # The middle sample first, then the lightest and the darkest: a diverging
+    # map cut to unequal arms turns there instead.
+    turns = [len(ls) // 2]
+    turns += [i for i in (ls.index(max(ls)), ls.index(min(ls)))
+              if math.hypot(labs[i][1], labs[i][2]) < CMAP_CENTER_CHROMA_MAX]
+    if any(_back_travel(ls[:i + 1]) < CMAP_BACKTRAVEL_MAX
+           and _back_travel(ls[i:]) < CMAP_BACKTRAVEL_MAX for i in turns):
+        wrap = delta_e(linear[0], linear[-1])
         return "cyclic" if wrap < CMAP_WRAP_DE_MAX else "diverging"
 
     return "misc"
@@ -703,21 +724,8 @@ def cmap_back_travel_rgb(samples: Sequence[tuple[float, float, float]]) -> float
 
 def cmap_kind_rgb(samples: Sequence[tuple[float, float, float]]) -> str:
     """`cmap_kind` on float sRGB. See `cmap_back_travel_rgb` for why."""
-    if len(samples) < CMAP_QUALITATIVE_N:
-        return "qualitative"
-    ls = [_lightness_rgb(s) for s in samples]
-    if max(ls) - min(ls) < CMAP_SPAN_MIN:
-        return "misc"
-    if _back_travel(ls) < CMAP_BACKTRAVEL_MAX:
-        return "sequential"
-    half = len(ls) // 2
-    if (_back_travel(ls[:half + 1]) < CMAP_BACKTRAVEL_MAX
-            and _back_travel(ls[half:]) < CMAP_BACKTRAVEL_MAX):
-        first = tuple(_srgb_to_linear(float(c)) for c in samples[0])
-        last = tuple(_srgb_to_linear(float(c)) for c in samples[-1])
-        wrap = delta_e(first, last)
-        return "cyclic" if wrap < CMAP_WRAP_DE_MAX else "diverging"
-    return "misc"
+    return _kind([(_srgb_to_linear(float(r)), _srgb_to_linear(float(g)),
+                   _srgb_to_linear(float(b))) for r, g, b in samples])
 
 
 # --- gates ------------------------------------------------------------------
@@ -762,9 +770,9 @@ CHROMA_MIN = 0.10
 # cube against a metric that had no calibration, so that agreement is a
 # coincidence and is not evidence for these numbers.
 #
-# The published Okabe-Ito set clears `CVD_TARGET` at every one of its 28 pairs
-# and misses `NORMAL_FLOOR` at one, orange #E69F00 against yellow #F0E442 at
-# 20.75, the pair `figure.mplstyle` drops. Stone et al.'s per-axis model fails
+# The six shipped slots clear both floors on all 15 pairs. The published set's
+# other 13 include black or yellow, which the lightness and chroma rows reject;
+# one misses `NORMAL_FLOOR`, orange #E69F00 against yellow #F0E442 at 20.75. Stone et al.'s per-axis model fails
 # two more; the style guide gives the numbers.
 #
 # `--ordinal` does not use these. Adjacent steps of a ramp are compared for
@@ -849,20 +857,30 @@ def pair_separation(color_a: str, color_b: str) -> dict[str, float | str]:
             "tritan": tritan, "normal": normal}
 
 
+def _shown(x: float, limit: float, places: int = 1) -> str:
+    """`x` rounded for print, and down where rounding up would print a value
+    under `limit` as `limit`."""
+    s = f"{x:.{places}f}"
+    if x < limit <= float(s):
+        s = f"{math.floor(x * 10 ** places) / 10 ** places:.{places}f}"
+    return s
+
+
 def _cvd_detail(a: str, b: str, d: float, kind: str, at: str,
                 tritan: float, fix: bool = True) -> str:
     """The CVD row's detail. `check_figure` passes `fix=False` and writes its
     own [FIX]."""
-    return (f"worst {a} vs {b} dE {d:.1f} ({kind} at severity {at}) - "
+    return (f"worst {a} vs {b} dE {_shown(d, CVD_TARGET)} ({kind} at severity {at}) - "
             f"tritan {tritan:.1f}"
             + ("" if d >= CVD_TARGET or not fix
-               else "  [FIX] label the series directly, or separate them "
-                    "by gap or texture, or move one of the pair"))
+               else "  [FIX] move one of the pair. A direct label, a gap or a "
+                    "texture also separates them, but this row reads hex codes "
+                    "and cannot see one"))
 
 
 def _normal_detail(a: str, b: str, d: float) -> str:
     """The normal-vision row's detail."""
-    return (f"worst {a} vs {b} dE {d:.1f}"
+    return (f"worst {a} vs {b} dE {_shown(d, NORMAL_FLOOR)}"
             + ("" if d >= NORMAL_FLOOR else
                "  [FIX] move one of the pair further away in lightness "
                "or hue"
@@ -900,7 +918,12 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         `(ok, rows)`. `rows` are `(name, status, detail)`, one per gate;
         `status` is True, False or "warn", and `ok` is False only when a
         row is a hard False.
+
+    Raises:
+        ValueError: `colors` is empty.
     """
+    if len(colors) == 0:
+        raise ValueError("no colors to check")
     lin = [hex_to_linear(c) for c in colors]
     lab = [linear_to_oklab(v) for v in lin]
     rows: list[tuple[str, bool | str, str]] = []
@@ -916,7 +939,7 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         gaps = [abs(x - y) for x, y in zip(ls, ls[1:])]
         gap_ok = all(g >= ORDINAL_DL_MIN for g in gaps)
         rows.append(("Adjacent dL", gap_ok,
-                     (f"min gap {min(gaps):.3f} (floor {ORDINAL_DL_MIN})"
+                     (f"min gap {_shown(min(gaps), ORDINAL_DL_MIN, 3)} (floor {ORDINAL_DL_MIN})"
                       + ("" if gap_ok else "  [FIX] spread the steps further "
                          "apart in lightness, or use fewer steps"))
                      if gaps else "single step"))
@@ -924,7 +947,9 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         cr = contrast(light_end, surface)
         end_ok = cr >= ORDINAL_LIGHT_END_CONTRAST_MIN
         rows.append(("Light-end contrast", end_ok,
-                     f"{light_end} at {cr:.2f}:1 vs surface"
+                     f"{light_end} at "
+                     f"{_shown(cr, ORDINAL_LIGHT_END_CONTRAST_MIN, 2)}:1 "
+                     "vs surface"
                      + ("" if end_ok else "  [FIX] darken the lightest step to "
                         f"{ORDINAL_LIGHT_END_CONTRAST_MIN}:1 against the "
                         "surface")))
@@ -936,9 +961,11 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
         # above plus this one measure directly. The rainbow failure mode the old
         # gate was aimed at (jet) is caught by "Lightness monotone".
         ratio = max(gaps) / min(gaps) if gaps and min(gaps) > 0 else float("inf")
-        even = ratio <= ORDINAL_STEP_RATIO_MAX
+        even = not gaps or ratio <= ORDINAL_STEP_RATIO_MAX
+        # Up where it fails, so a ratio over the maximum never prints as it.
+        shown = ratio if even or math.isinf(ratio) else math.ceil(ratio * 100) / 100
         rows.append(("Step uniformity", even,
-                     (f"largest/smallest dL {ratio:.2f}"
+                     (f"largest/smallest dL {shown:.2f}"
                       + ("" if even else "  [FIX] space the steps evenly in "
                          "lightness"))
                      if gaps else "single step"))
@@ -1009,11 +1036,13 @@ def check(colors: Sequence[str], surface: str = "#ffffff",
     # Advisory, not a gate: a sub-3:1 hue is legal, it just obligates a visible
     # direct label. Reporting it as FAIL while the run still passes reads as a
     # contradiction, so it carries its own status.
-    low = [(c, round(contrast(c, surface), 2)) for c in colors if contrast(c, surface) < CONTRAST_MIN]
+    low = [(c, float(_shown(contrast(c, surface), CONTRAST_MIN, 2)))
+           for c in colors if contrast(c, surface) < CONTRAST_MIN]
     rows.append(("Contrast vs surface", "warn" if low else True,
                  f"all >= {CONTRAST_MIN}:1" if not low
                  else f"under {CONTRAST_MIN}:1: {low}  [FIX] give each a "
-                 "visible direct label"))
+                 "visible direct label. This row reads hex codes, so it "
+                 "warns either way"))
 
     ok = all(r[1] is True for r in rows if r[1] != "warn")
     return ok, rows
@@ -1107,6 +1136,8 @@ def main() -> None:
     a = ap.parse_args()
 
     colors = [c.strip() for c in a.colors.split(",") if c.strip()]
+    if not colors:
+        ap.error("no colors given")
     ink_set = frozenset(c.strip() for c in a.ink.split(",") if c.strip())
 
     if a.json:

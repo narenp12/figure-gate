@@ -48,7 +48,7 @@ legend.fontsize:    9.5
 
 # --- series color -----------------------------------------------------------
 # Okabe-Ito, canonical order, six slots. Without this line a figure falls back
-# to matplotlib's `tab10`, whose orange and green measure dE 1.4 under
+# to matplotlib's `tab10`, whose orange and green measure dE 1.6 under
 # protanopia.
 #
 # Two slots are held out. Yellow #F0E442 is 1.32:1 on white and vanishes as a
@@ -99,12 +99,10 @@ legend.handlelength:    1.6
 errorbar.capsize:       2.5
 
 # --- font embedding ---------------------------------------------------------
-# Matplotlib's default is Type 3, and IEEE, ACM and Elsevier all reject a
-# submission whose PDF carries Type 3 fonts - IEEE PDF eXpress fails the upload
-# outright. Type 42 (TrueType) embeds the outlines instead. It is two lines, it
-# costs nothing, and nothing in matplotlib warns you: the figure looks identical
-# on your screen and the paper bounces at submission, which is the latest and
-# most expensive moment for a defect this cheap to find.
+# Matplotlib's default is Type 3, and some venues do not accept it;
+# `references/style-guide.md` names two. Type 42 (TrueType) embeds the outlines
+# instead. Nothing in matplotlib warns you: the figure looks identical on your
+# screen.
 pdf.fonttype:       42
 ps.fonttype:        42
 

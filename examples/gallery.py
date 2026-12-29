@@ -444,12 +444,22 @@ def forms():
     # (c) A reliability diagram against the diagonal. The diagonal is the
     # reference, so it wears an ink token rather than a series slot — a
     # reference line is not a third condition.
-    edges = np.linspace(0, 1, 11)
-    mid = (edges[:-1] + edges[1:]) / 2
-    observed = np.clip(mid ** 1.45 + rng.normal(0, 0.02, mid.size), 0, 1)
+    # Ten bins of 200 cases, each at its mean prediction, with a 95% Wilson
+    # interval on the observed frequency.
+    per_bin, z = 200, 1.96
+    predicted = np.sort(rng.uniform(0, 1, 10 * per_bin))
+    event = rng.uniform(size=predicted.size) < predicted ** 1.45
+    at = predicted.reshape(10, per_bin).mean(axis=1)
+    observed = event.reshape(10, per_bin).mean(axis=1)
+    shrink = 1 + z ** 2 / per_bin
+    centre = (observed + z ** 2 / (2 * per_bin)) / shrink
+    half = z / shrink * np.sqrt(observed * (1 - observed) / per_bin
+                                + z ** 2 / (4 * per_bin ** 2))
     c.plot([0, 1], [0, 1], color=MUTED, lw=1.0, zorder=1)
-    c.plot(mid, observed, marker="o", ms=4, color=SERIES[2], zorder=2)
-    c.set_xlabel("Predicted")
+    c.vlines(at, centre - half, centre + half, color=SERIES[2], lw=1.2,
+             zorder=2)
+    c.plot(at, observed, marker="o", ms=4, color=SERIES[2], zorder=3)
+    c.set_xlabel("Predicted, 200 per bin")
     c.set_ylabel("Observed")
     c.set_xlim(0, 1)
     c.set_ylim(0, 1)
@@ -461,8 +471,9 @@ def forms():
            "samples, every point shown: the treated group is bimodal, which a "
            "box plot would hide. (b) Twelve paired before-and-after "
            "measurements as a slope graph: all twelve rise. (c) A "
-           "reliability diagram: observed frequency sits below the diagonal "
-           "across the whole range, so the model is overconfident.")
+           "reliability diagram, 200 cases per bin with 95% intervals: "
+           "observed frequency is below the predicted probability in every "
+           "bin, so the model over-predicts.")
 
 
 # --- 5. the convergence plot -------------------------------------------------
@@ -621,6 +632,9 @@ def encoding():
                        interpolation="nearest", aspect="auto")
     a.set_title("(a) quantity: sequential", loc="left")
     a.set_xlabel(r"$\Re c$")
+    # Ticks set by hand, here and in (b) and (c): the automatic count follows the tick
+    # font, and `tests/test_style_context_invariance.py` audits under two.
+    a.set_xticks([-2, -1, 0])
     a.set_ylabel(r"$\Im c$")
     # A ramp without a scale is a picture of a quantity nobody can read back.
     # The neutral is NOT on this bar and cannot be: the bar is the range that
@@ -653,7 +667,8 @@ def encoding():
              interpolation="nearest", aspect="auto")
     b.set_title("(b) category: qualitative", loc="left")
     b.set_xlabel(r"$\Re z_0$")
-    b.tick_params(labelleft=False)
+    b.set_xticks([-1, 0, 1])
+    b.set_yticks([-1, 0, 1])
     # A legend and not a colorbar, and the difference IS the panel's argument:
     # a colorbar is a ruler, and three basins have nothing to be a ruler along.
     # The key names the roots because "orange" is not what the reader wants back.
@@ -677,7 +692,8 @@ def encoding():
                      interpolation="nearest", aspect="auto")
     c.set_title("(c) angle: cyclic", loc="left")
     c.set_xlabel(r"$\Re z$")
-    c.tick_params(labelleft=False)
+    c.set_xticks([-2, -1, 0, 1, 2])
+    c.set_yticks([-2, -1, 0, 1, 2])
     # Ticked at the wrap and at both ends, so the bar shows the reader that its
     # two ends are the same angle. A bar whose ends match is the visible claim
     # that the colormap closes the loop -- exactly what `cmap_kind` measures as
@@ -728,11 +744,16 @@ def uncertainty():
     fits = (("Gaussian process", 3.36, 0.62, 0.060, SERIES[0], 5, -1, "right"),
             ("random forest", 0.75, 0.22, 0.075, SERIES[1], 4, +1, "left"))
 
+    # The 95% t interval for a mean over `draws` training sets, from the SD
+    # between them. 2.262 is the 0.975 quantile of t on 9 degrees of freedom.
+    draws, t_975 = 10, 2.262
+
     fig, ax = plt.subplots(figsize=(4.6, 3.0), constrained_layout=True)
 
     for label, a, b, floor, color, at, side, ha in fits:
         mid = a * n ** -b + floor
-        half = 0.9 * mid / np.sqrt(n)
+        sd = 1.25 * mid / np.sqrt(n)
+        half = t_975 * sd / np.sqrt(draws)
         # The band takes its series' hue at one alpha and no edge. An edge here
         # is a second stroke saying what the fill already says, and it is the
         # stroke the line-weight floor then has to be argued with about.
@@ -758,9 +779,9 @@ def uncertainty():
     ax.set_xlim(n[0] / 1.3, n[-1] * 1.3)
 
     return finish(fig, "gallery-uncertainty",
-           "Held-out RMSE against training set size for a Gaussian process "
-           "and a random forest, each drawn as a line inside its own shaded "
-           "interval band. The random forest is lower at 25 training points; "
+           "Mean held-out RMSE against training set size for a Gaussian "
+           "process and a random forest, each drawn as a line inside a shaded "
+           "95% confidence interval for the mean over ten training draws. The random forest is lower at 25 training points; "
            "the curves cross at 40 and the Gaussian process is lower from "
            "there on, ending at 0.10 against 0.22 at 1600.",
            venue="neurips", placed_frac=0.75)
@@ -872,7 +893,7 @@ def residual():
 @styled
 def density():
     rng = np.random.default_rng(23)
-    genotypes = (("wild type", 0.0), ("mutant", 0.55))
+    genotypes = (("wild type", 0.0, SERIES[3]), ("mutant", 0.55, SERIES[4]))
 
     def draw(shift, size):
         x = rng.normal(2.4 + shift, 0.62, size)
@@ -881,13 +902,14 @@ def density():
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.2), sharex=True,
                                sharey=True, constrained_layout=True)
 
-    small = 55
-    for i, (label, shift) in enumerate(genotypes):
+    small, area_per_ng = 55, 12.0
+    for label, shift, color in genotypes:
         x, y = draw(shift, small)
         # Area, not diameter: `s` is a squared diameter, so a value carried
         # into it is carried as area, which is what `check_mark_ratio` measures
         # and caps at 5x. The range here is 4x, deliberately under the cap.
-        a.scatter(x, y, s=rng.uniform(6.0, 24.0, small), color=SERIES[i],
+        mass = rng.uniform(0.5, 2.0, small)
+        a.scatter(x, y, s=area_per_ng * mass, color=color,
                   linewidths=0.0, label=label)
     a.set_xlabel("log expression")
     a.set_ylabel("log activity")
@@ -895,11 +917,19 @@ def density():
     # A legend and not direct labels: the two clouds interpenetrate, so there
     # is no point in either that is plainly nearest one group and not the other
     # — which is the condition a direct label needs and this panel cannot meet.
-    a.legend(loc="upper left")
+    # Blue and vermillion rather than the first two slots, which are under 3:1
+    # on white and need the direct label.
+    # Area carries mass, so the key names it as well as the hue.
+    masses = [plt.Line2D([], [], linestyle="none", marker="o",
+                         markersize=(area_per_ng * m) ** 0.5,
+                         markeredgewidth=0.0, color=MUTED,
+                         label=f"mass {m} ng") for m in (0.5, 2.0)]
+    a.legend(handles=a.get_legend_handles_labels()[0] + masses,
+             loc="upper left")
 
     large = 20000
     pooled = [np.concatenate(v) for v in
-              zip(*(draw(shift, large) for _label, shift in genotypes))]
+              zip(*(draw(shift, large) for _label, shift, _color in genotypes))]
     # `mincnt=1` leaves empty bins unpainted. Without it the panel ships a
     # rectangle of the ramp's darkest color over everything the sample never
     # reached, and "no cells here" reads as the smallest measured value.
@@ -916,7 +946,8 @@ def density():
     return finish(fig, "gallery-density",
            "Two panels of log activity against log expression on one pair of "
            "scales. (a) 110 cells as a scatter, the two genotypes in two "
-           "hues, with mark area carrying cell mass. (b) the same measurement "
+           "hues, with mark area carrying cell mass, keyed at 0.5 and 2.0 "
+           "nanograms. (b) the same measurement "
            "on 40000 cells, where the marks would merge, drawn as a hexbin "
            "whose color is the count per bin.",
            context_axes=[b])
@@ -1030,7 +1061,7 @@ def survival():
         the one after the drop, which is what the staircase draws."""
         return ys[max(int(np.searchsorted(xs, when, side="right")) - 1, 0)]
 
-    fig, ax = plt.subplots(figsize=(4.6, 3.0), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(4.6, 3.5), constrained_layout=True)
     # Both labels at one month, chosen where the arms are furthest apart so each
     # is plainly nearest the curve it names. Set out at the right-hand end they
     # sat in empty page with both curves long since flat, and each was nearer
@@ -1040,9 +1071,23 @@ def survival():
     # between the two arms belongs to the upper one: the control label placed
     # up-and-right at month 5 landed on the treated curve, 0px from a series it
     # does not name. Below the lower curve there is nothing but page.
-    for scale, color, name, side in ((7.0, SERIES[0], "treated", 1),
-                                     (3.4, SERIES[1], "control", -1)):
+    months = range(0, 25, 5)
+    ax.set_xticks(months)
+    for scale, color, name, side, row in (
+            (7.0, SERIES[0], "treated", 1, -44),
+            (3.4, SERIES[1], "control", -1, -58)):
         time, observed = arm(scale, 90)
+        # Numbers at risk, under the axis: the tail of each curve rests on a
+        # handful of people, and the staircase alone does not show it.
+        # Offset in points: placed as a fraction of the axes, the rows move
+        # when constrained layout resizes it to fit them, and end up clipped.
+        below = dict(xycoords=ax.get_xaxis_transform(),
+                     textcoords="offset points", va="center", color=INK)
+        ax.annotate(f"at risk, {name}", (0, 0), xytext=(-12, row), ha="right",
+                    **below)
+        for month in months:
+            ax.annotate(str(int((time >= month).sum())), (month, 0),
+                        xytext=(0, row), ha="center", **below)
         xs, ys = kaplan_meier(time, observed)
         # `where="post"` because the estimate holds its old value up to the
         # event and drops at it. "pre" would drop one event early, which on a
@@ -1080,8 +1125,10 @@ def survival():
            "Surviving fraction against months since randomisation, as two "
            "Kaplan-Meier staircases over 24 months. Both arms start at 1.0 and "
            "step down only at an observed event; the treated arm stays above "
-           "the control throughout, and short vertical ticks on each curve "
-           "mark the times where follow-up ended without an event.")
+           "the control after the first week, and short vertical ticks on each "
+           "curve mark the times where follow-up ended without an event. "
+           "Counts under the axis give the number still at risk every 5 "
+           "months, from 90 in each arm.")
 
 
 # --- 15. a spike raster ------------------------------------------------------
@@ -1307,16 +1354,23 @@ def phase():
 # them, and it is the same statement: the map is the estimate, and the reader is
 # being told which parts of it to spend attention on.
 
-@styled
-def trendmap():
+def trend_field():
+    """`(lon, lat, trend, se)` on the grid, `se` the trend's standard error."""
     lon, lat = np.meshgrid(np.linspace(-30, 30, 61), np.linspace(-20, 20, 41))
     trend = (0.42 * np.sin(np.radians(4.0 * lon))
              * np.cos(np.radians(6.0 * lat)) - 0.006 * lat)
     # The significance mask is a second field, not a threshold on the first: a
     # small trend measured precisely can be significant and a large one need
     # not be, so masking on magnitude would be drawing the map twice.
-    noise = 0.09 * np.cos(np.radians(9.0 * lon + 5.0 * lat)) + 0.06
-    significant = np.abs(trend) > 2.0 * noise
+    se = 0.04 * np.cos(np.radians(9.0 * lon + 5.0 * lat)) + 0.06
+    return lon, lat, trend, se
+
+
+@styled
+def trendmap():
+    lon, lat, trend, se = trend_field()
+    # Cell by cell, with no correction for testing 2501 of them.
+    significant = np.abs(trend) > 2.0 * se
 
     fig, ax = plt.subplots(figsize=(5.2, 3.4), constrained_layout=True)
     lim = float(np.abs(trend).max())
@@ -1337,7 +1391,7 @@ def trendmap():
            "zero. A cooling lobe fills the western half and a warming lobe of "
            "the same size the eastern half, with weaker lobes of the opposite "
            "sign at the corners. Cells where the trend is smaller than twice "
-           "its own noise are drawn faded, so the two strong lobes stand out "
+           "its standard error, each judged alone, are drawn faded, so the two strong lobes stand out "
            "from a background that is not being claimed.",
            context_axes=[ax])
 
@@ -1498,7 +1552,8 @@ def broadening():
 # `check_series_color` gates every pair in a panel that carries one, not only
 # neighbours in draw order. Here the curves also gate every pair by touching:
 # each runs from (0, 0) to (1, 1). The four colours are the sheet's blue,
-# orange, green and purple, which puts both pairs Stone et al.'s model
+# vermillion, green and purple, the four that clear 3:1 on white and so may be
+# keyed by a legend alone. That puts both pairs Stone et al.'s model
 # disagrees with CAM02-UCS on (#0072b2/#cc79a7 and #009e73/#cc79a7) side by
 # side. After Fig 4 of doi:10.1371/journal.pone.0330044.
 
@@ -1514,7 +1569,7 @@ def classifiers():
     # Binormal ROC curves, TPR = Phi(a - b z). Unequal slopes `b` are what
     # make two curves cross.
     for name, a, b, color in (("logistic", 1.55, 1.00, SERIES[3]),
-                              ("random forest", 1.75, 1.45, SERIES[0]),
+                              ("random forest", 1.75, 1.45, SERIES[4]),
                               ("SVM", 1.45, 0.75, SERIES[2]),
                               ("naive Bayes", 1.30, 1.10, SERIES[5])):
         tpr = np.array([normal.cdf(a - b * z) for z in threshold])
@@ -1591,6 +1646,18 @@ def dose_response():
     def hill(d, ec50, n):
         return 100.0 / (1.0 + (ec50 / d) ** n)
 
+    def fit_hill(d, y):
+        """Least-squares `(ec50, n)`, by Gauss-Newton on `(log ec50, n)`.
+        numpy only: this file runs where scipy is not installed."""
+        log_ec50, n = float(np.log(d[np.argmin(np.abs(y - 50.0))])), 1.0
+        for _ in range(50):
+            p = hill(d, np.exp(log_ec50), n) / 100.0
+            slope = 100.0 * p * (1.0 - p)
+            jac = np.column_stack([-n * slope, (np.log(d) - log_ec50) * slope])
+            step = np.linalg.lstsq(jac, y - 100.0 * p, rcond=None)[0]
+            log_ec50, n = log_ec50 + step[0], n + step[1]
+        return np.exp(log_ec50), n
+
     fig, ax = plt.subplots(figsize=(3.6, 2.8), constrained_layout=True)
     handles = []
     for name, ec50, n, color, marker, ls in (
@@ -1599,7 +1666,8 @@ def dose_response():
         measured = hill(dose, ec50, n) + rng.normal(0.0, 3.0, dose.size)
         ax.plot(dose, measured, linestyle="none", marker=marker, markersize=4,
                 color=color)
-        ax.plot(fine, hill(fine, ec50, n), color=color, lw=1.3, linestyle=ls)
+        ax.plot(fine, hill(fine, *fit_hill(dose, measured)), color=color,
+                lw=1.3, linestyle=ls)
         # One handle drawing both channels. Labelling the points alone put a
         # marker in the key and no dash, so the key carried half the encoding.
         handles.append(Line2D([], [], color=color, lw=1.3, linestyle=ls,
@@ -1613,7 +1681,7 @@ def dose_response():
            "Response against dose on a log axis for two agonists, measured "
            "points with fitted Hill curves. Agonist A, circles and a solid "
            "curve, reaches half its maximum near 0.4 µM; agonist B, squares "
-           "and a dashed curve, near 6 µM.")
+           "and a dashed curve, near 5.9 µM.")
 
 
 # --- 24. an interrupted time series ------------------------------------------

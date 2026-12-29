@@ -71,7 +71,11 @@ def audited(styled, figsize, ticks=False, described=False, **audit_kwargs):
                 ax.set_ylabel("Validation loss", fontsize=5)
             if ticks:
                 ax.set_xticks([2, 4, 6, 8, 10, 12])
-            ax.legend()
+            if styled:
+                ax.text(7, 0.87, "baseline")
+                ax.text(4, 0.29, "tuned")
+            else:
+                ax.legend()
             if described:
                 cf.describe(fig, ALT_TEXT)
             ok, rows = cf.audit(fig, **audit_kwargs)
@@ -85,24 +89,26 @@ def statuses(rows):
 
 
 def test_step_2_fails_only_the_type_size_row():
-    """The page prints one `[FAIL]` and three `[WARN]`. A reader who gets a
+    """The page prints one `[FAIL]` and four `[WARN]`. A reader who gets a
     fourth failure is reading a transcript for a different figure."""
     rows = statuses(audited(styled=False, figsize=FIGSIZE_AUTHORED)[1])
     assert rows["Type size"] is False
     assert [name for name, status in rows.items() if status is False] \
         == ["Type size"]
     assert {name for name, status in rows.items() if status == "warn"} \
-        == {"Style sheet", "Fonts", "Alt text"}
+        == {"Series color", "Style sheet", "Fonts", "Alt text"}
 
 
-def test_step_4_clears_three_rows_at_once():
-    """"Three rows change at once" is the sentence this holds: applying the
+def test_step_4_clears_four_rows_at_once():
+    """"Four rows change at once" is the sentence this holds: applying the
     sheet fixes the type size the reader shrank, the sheet row itself, and the
-    font embedding they never touched."""
+    font embedding they never touched. Labels in place of the legend clear
+    Series color."""
     rows = statuses(audited(styled=True, figsize=FIGSIZE_AUTHORED)[1])
     assert rows["Type size"] is True
     assert rows["Style sheet"] is True
     assert rows["Fonts"] is True
+    assert rows["Series color"] is True
     assert rows["Alt text"] == "warn", (
         "step 4 leaves exactly one advisory row for step 5 to clear")
 
@@ -120,6 +126,16 @@ def test_step_6_fails_type_and_stroke_once_the_figure_is_placed():
                             placed_frac=PLACED_FRAC)[1])
     assert {name for name, status in rows.items() if status is False} \
         == {"Type size", "Line weight"}
+
+
+def test_step_6_prints_what_the_two_rows_say():
+    """The page printed a 6.0pt fix where the row says 13.6pt."""
+    _, rows = audited(styled=True, figsize=FIGSIZE_AUTHORED, described=True,
+                      venue=VENUE, placed_frac=PLACED_FRAC)
+    page = " ".join(TUTORIAL.read_text(encoding="utf-8").split())
+    for _, status, detail in rows:
+        if status is False:
+            assert " ".join(detail.split()) in page, detail
 
 
 def test_step_7_passes_at_the_size_it_is_placed_at():
@@ -152,6 +168,8 @@ def test_the_page_prints_this_alt_text_and_its_length():
     'venue="neurips", placed_frac=0.48',
     "ax.set_xticks([2, 4, 6, 8, 10, 12])",
     'ax.set_xlabel("Epoch", fontsize=5)',
+    'ax.text(7, 0.87, "baseline")',
+    'ax.text(4, 0.29, "tuned")',
 ])
 def test_the_page_still_builds_the_figures_this_file_measures(quoted):
     """The fixtures above are a copy of the page's code, and a copy is a thing

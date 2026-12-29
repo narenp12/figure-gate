@@ -128,6 +128,63 @@ def test_a_suggestion_with_code_actually_fixes_its_gate(remedy):
         plt.close(fig)
 
 
+def test_the_shared_axis_snippet_puts_the_panels_on_one_scale():
+    """`label_outer` alone cleared the row on +-1.10 beside +-2.09, with only
+    the left scale labelled."""
+    x = np.linspace(0, 10, 100)
+    fig, (a, b) = plt.subplots(1, 2, figsize=(6, 2.5), constrained_layout=True)
+    a.plot(x, np.sin(x))
+    b.plot(x, 1.9 * np.sin(x))
+    for ax in (a, b):
+        ax.set_ylabel("Signal")
+    remedy = next(r for r in WITH_CODE if r.gate == "Axis redundancy")
+    try:
+        assert _run_gate(GATE_BY_NAME["Axis redundancy"], fig)[0] is False
+        exec(remedy.code, {"fig": fig, "plt": plt})
+        ok, detail = _run_gate(GATE_BY_NAME["Axis redundancy"], fig)
+        assert a.get_ylim() == b.get_ylim()
+    finally:
+        plt.close(fig)
+    assert ok is True, detail
+
+
+def test_the_mark_ratio_clip_clears_any_sizes_it_is_given():
+    """`5 * min` over `min` lands a few ulp over 5, and the clip left the row
+    failing on 139 of 400 random size arrays. A size of 0 draws nothing, and
+    clipped the whole collection to 0."""
+    clip = next(r for r in WITH_CODE if r.gate == "Mark ratio")
+    rng = np.random.default_rng(0)
+    fig, ax = plt.subplots()
+    try:
+        for trial in range(200):
+            s = rng.uniform(1, 500, 20)
+            s[0] = 0 if trial % 2 else s[0]
+            coll = ax.scatter(range(20), range(20), s=s)
+            exec(clip.code, {"fig": fig, "plt": plt})
+            ok, detail = cf.check_mark_ratio(fig)
+            assert ok is True, (trial, detail)
+            assert coll.get_sizes()[1:].min() == s[1:].min()
+            coll.remove()
+    finally:
+        plt.close(fig)
+
+
+def test_the_colormap_snippet_leaves_the_maps_the_row_did_not_name():
+    fig, axes = plt.subplots(1, 3)
+    data = np.random.default_rng(0).random((8, 8))
+    for ax, name in zip(axes, ("jet", "RdBu", "twilight")):
+        ax.imshow(data, cmap=name)
+    remedy = next(r for r in WITH_CODE if r.gate == "Colormap kind")
+    try:
+        exec(remedy.code, {"fig": fig, "plt": plt})
+        names = [ax.images[0].get_cmap().name for ax in axes]
+        ok, detail = cf.check_colormap(fig)
+    finally:
+        plt.close(fig)
+    assert names == ["viridis", "RdBu", "twilight"]
+    assert ok is True, detail
+
+
 def test_every_remedy_names_a_gate_that_exists():
     """A remedy for a renamed or deleted gate is unreachable, and `suggest`
     would drop it silently rather than raise."""

@@ -48,19 +48,19 @@ string counts the top-level panels first and the child axes after them.
 | Contrast stack | `ALPHA_LEVELS_MAX = 3` | nothing in the figure is opaque, or transparency uses more than 3 distinct levels. Overlapping fills of one colour count as a single level. A single flat alpha is not judged for a focal point |
 | Mark ratio | `MARK_RATIO_MAX = 5.0` | largest data mark exceeds 5x the smallest by area |
 | Overplotting | `OVERPLOT_THRESHOLD = 0.5` | over half a cloud's marks sit close enough to some other mark for the two to touch on the page, whether the cloud was drawn by `scatter` or by `plot` with markers and no connecting line *(advisory)* |
-| Axis redundancy | `SHARE_SPAN_RATIO_MAX = 2.0` | panels on one scale type naming one quantity repeat their axis title, and sharing the axis would cost no panel more than 2x its span; or panels sharing limits, scale type and axis title repeat tick labels |
+| Axis redundancy | `SHARE_SPAN_RATIO_MAX = 2.0`, `SCALE_MATCH_TOL = 0.01` | panels on one scale type naming one quantity repeat their axis title, and sharing the axis would cost no panel more than 2x its span; or panels sharing limits, scale type and axis title repeat tick labels; or a panel with tick marks hides its tick labels beside a panel on other limits |
 | Type size | `TYPE_FLOOR_PT = 6.0`, `XHEIGHT_FLOOR_PT = 4.0`, `TYPE_CEILING_PT = inf`, `MATH_SCRIPT_FLOOR_PT = 5.0` | a string renders under 6pt *on the printed page*, or a mathtext sub- or superscript renders under 5pt there. A string with a lowercase letter whose x-height lands under 4pt warns: 7.4pt in DejaVu Sans, 8.5pt in STIX Two Text, 8.9pt in STIXGeneral. Scripts are measured rather than read off the property. A venue in `VENUE_TYPE_CEILING_PT` (Nature: 7pt) sets the ceiling, and `TYPE_CEILING_PT` caps it; a floor above the ceiling drops to it, and a string over the ceiling fails. A bold, upright, one-letter lowercase panel label is held to `VENUE_PANEL_LABEL_PT` (Nature: 8pt) |
 | Line weight | `LINE_FLOOR_PT = 1.0`, `FURNITURE_FLOOR_PT = 0.5` | a data stroke renders under 1pt on the printed page: a line, a line collection, an unfilled contour, a patch edge or an annotation arrow. Spines, gridlines and tick marks are furniture and are held to the lower floor, as are marker outlines unless they repeat the fill or the background |
 | Banking | `BANKING_SLOPE_MAX = 10.0` | the aspect that minimises a line panel's arc length at constant area is more than 10x taller or wider than the panel's own *(advisory)* |
 | Ink coverage | `INK_MIN, INK_MAX = 0.02, 0.55` | a panel's ink fraction falls outside the band *(advisory)* |
-| Series color | palette gates, `MAX_SERIES_HUES = 6`, `SERIES_CONTACT_PX = 2.0` | a gated pair of hues drawn fails normal-vision separation, or fails CVD separation with no second channel (mark type, dash, marker or hatch) between the two series, or one panel carries more than 6. A panel with a legend or marks without a line gates every pair; otherwise areas that are neighbours in draw order, lines whose strokes meet, each line and its nearest of another hue, and a line and each area it crosses |
+| Series color | palette gates, `MAX_SERIES_HUES = 6`, `SERIES_CONTACT_PX = 2.0`, `NEUTRAL_SPREAD_MAX = 12`, `HUE_SPELLING_TOL = 2` | a gated pair of hues drawn fails normal-vision separation, or fails CVD separation with no second channel (mark type, dash, marker or hatch) between the two series, or one panel carries more than 6. A series under 3:1 that only a legend names warns. A panel with a legend or marks without a line gates every pair; otherwise areas that are neighbours in draw order, lines whose strokes meet, each line and its nearest of another hue, and a line and each area it crosses |
 | Dual axis | none | a `twinx` second scale carries data of its own |
-| Form | none | pie, 3D, or bars on a truncated baseline, whether drawn by the bar helper or built by hand from plain rectangles. Bars that each carry their own offset have no shared baseline and are not judged here |
-| Identity channel | none | two or more series, no legend and no text in the axes *(advisory)* |
+| Form | none | pie, 3D, or bars on a truncated baseline, whether drawn by the bar helper or built by hand from plain rectangles. Bars that each carry their own offset have no shared baseline and are not judged here, and neither are bars on a scale that cannot show zero, such as log |
+| Identity channel | none | two or more series, no legend, and fewer texts in the axes than series they could name *(advisory)* |
 | Label attribution | `LABEL_MARGIN = 2.0` | a label's nearest rival series, line or scatter or filled region, is closer than 2x its distance to the one it names |
 | Style sheet | 40 keys; `STYLE_FOREIGN_DRIFT_FRAC = 0.5`, `STYLE_FOREIGN_KEYS_MIN = 2` | the rcParams in effect differ from `figure.mplstyle`, or no sheet was found to compare against. Passes as `nothing to check:` when at least half the keys differ and at least 2 of those sit off matplotlib's defaults: a different sheet is in effect *(advisory)* |
 | Contour dash | none | a signed contour set dashes its negative levels *(advisory)* |
-| Colormap kind | `CMAP_BACKTRAVEL_MAX = 0.02` | a colormap classifies `misc`: its lightness reverses, or its span is flat, or its halves are monotone and its ends match neither cyclic nor diverging. Also when a qualitative map's levels fail all-pairs separation, and when a panel's series colours are `RAMP_MIN_STEPS = 3` or more evenly spaced samples of such a map, sampled in code rather than handed to an artist |
+| Colormap kind | `CMAP_BACKTRAVEL_MAX = 0.02`, `CMAP_CENTER_CHROMA_MAX = 0.10` | a colormap classifies `misc`: its lightness span is flat, or turns more than once, or turns once away from the middle at a colour over the chroma ceiling. Also when a qualitative map's levels fail all-pairs separation, and when a panel's series colours are `RAMP_MIN_STEPS = 3` or more evenly spaced samples of such a map, sampled in code rather than handed to an artist |
 | Fonts | Type 42 | PDF or PS export would embed Type 3, or no named typeface resolves *(advisory)* |
 | Alt text | `ALT_TEXT_MIN_CHARS = 60` | no description is attached, or the attached one is under 60 characters *(advisory)* |
 
@@ -174,16 +174,16 @@ the two strings and no fix.
 |---|---|---|
 | Clipping | Turn on `constrained_layout`, or widen the figure | yes |
 | Text collision | Move one of the two named strings. Which one is free is yours to know | |
-| Text readability | Move the label to clear ground, or case it against the ink under it | |
+| Text readability | Move the label to clear ground, or case it against a gridline. Casing does not rescue a label on a curve | |
 | Contrast stack | Take one artist to alpha 1, and keep to three alpha levels. A fan chart's bands are one level, so it needs its median line rather than fewer intervals | yes |
 | Mark ratio | Clip the size array when one mark is an ornament among marks otherwise alike. When the sizes are graded, carry the quantity by position instead | yes |
 | Overplotting | Thin the counts, or switch to `hexbin`. Alpha does not move this row | yes |
-| Axis redundancy | `sharex`/`sharey` at creation, or `ax.label_outer()` after | yes |
-| Type size | Cut words. Do not shrink type | |
+| Axis redundancy | `sharex`/`sharey` at creation. Afterwards, one set of limits and then `ax.label_outer()` | yes |
+| Type size | Set the size the row names. If it does not fit, cut words | |
 | Line weight | Raise `linewidth` to clear 1pt *at the placed scale*, or 0.5pt for the axis rule and the grid | |
 | Banking | Set the panel aspect or the figure size to the ratio the row names | |
 | Ink coverage | Look at the named panel: empty and saturated both read as a defect | |
-| Series color | Fold the tail into "Other", or facet. Both need a redraw. For a single-hue ordinal ramp, step it wider, or hand it to a colormap rather than a list of hexes | yes |
+| Series color | Label a faint series at the mark. Fold the tail into "Other", or facet. Both need a redraw. For a single-hue ordinal ramp, step it wider, or hand it to a colormap rather than a list of hexes | yes |
 | Dual axis | Split the two scales into two panels | |
 | Form | Redraw: bars from zero, no pie, no 3D | |
 | Identity channel | Direct labels, not a legend | |
@@ -217,7 +217,7 @@ from two display standards, where it is a minimum for text and normal vision,
 and applies it to graphics by analogy with large text.
 
 Orange `#E69F00` and sky blue `#56B4E9`, the first two slots of
-`figure.mplstyle`, are under it on white. 15 of the 25 example figures fail the
+`figure.mplstyle`, are under it on white. 13 of the 25 example figures fail the
 row. `MARK_CONTRAST_HUES` holds the four slots that clear it:
 
 ```python

@@ -396,6 +396,11 @@ instead of one measured one.
 
 The row is therefore named "Colormap kind" and not "Colormap quality".
 
+**A diverging map cut to unequal arms was `misc`.** The split was at the middle
+sample. Since 2026-12-25 `cmap_kind` also tries the lightest and darkest
+samples, under `CMAP_CENTER_CHROMA_MAX`.
+
+
 **A narrow-span sequential map passes.** Because sequential now passes on kind
 alone, nothing gates a ramp whose lightness moves too little to be read as an
 order. This is the same open question as the Wistia disagreement above and

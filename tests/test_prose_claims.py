@@ -1242,6 +1242,9 @@ COUNTEREXAMPLE_HEXES = {
     # test_dichromacy_is_not_the_worst_case. Its margins are 1.9 and 0.7, so
     # the demonstration survives rounding to the 0.1 the guide prints.
     "#1a80b8", "#fb00e4",
+    # A hue that clears both floors against all six slots, quoted to say the
+    # limit of six is chosen. See test_a_seventh_hue_can_clear_the_floors.
+    "#90183c",
 }
 KNOWN_HEXES |= COUNTEREXAMPLE_HEXES
 
@@ -1374,6 +1377,14 @@ def test_the_rdbu_window_is_the_one_that_passes_the_palette_gates():
 # because that is where the surviving copy was.
 
 RETRACTED_CLAIMS = {
+    "a seventh hue being impossible": {
+        "pattern": r"no seventh (series )?hue|indistinguishable from an "
+                   r"existing slot",
+        "instead": "six is the size of the published set less black and "
+                   "yellow, a chosen limit",
+        "why": "#90183c clears both separation floors against all six slots",
+        "retracted": "2026-12-23",
+    },
     "Moreland on a diverging map needing a meaningful zero": {
         "pattern": r"why a diverging map needs a meaningful zero",
         "instead": "Moreland (2009) recommends diverging maps for general "
@@ -1475,13 +1486,38 @@ RETRACTED_CLAIMS = {
     },
     "ACM or Elsevier rejecting a submission for Type 3 fonts": {
         "pattern": r"(ACM|Elsevier)[^.]{0,80}reject[^.]{0,40}submission",
-        "instead": "IEEE PDF eXpress does not accept Type 3 and refuses the "
-                   "upload; ACM and Elsevier check embedding in production, "
-                   "so there it surfaces after acceptance",
+        "instead": "some venues do not accept Type 3; name the venue and "
+                   "quote it",
         "why": "neither publishes a rule rejecting a submission for Type 3. "
                "What the sources say is quoted in EXTERNAL_CLAIMS under "
                "'Type 3 fonts'",
         "retracted": "2026-07-29",
+    },
+    "IEEE PDF eXpress refusing a Type 3 upload": {
+        "pattern": r"PDF[\s\"]+eXpress[^.]{0,80}"
+                   r"(refuses|rejects|does not accept|fails the upload)",
+        "instead": "some venues do not accept Type 3; name the venue and "
+                   "quote it",
+        "why": "the rule quoted for it was not found on any IEEE page read, "
+               "and IEEE's PDF specification 4.01 says to use Type 3 'only "
+               "when necessary'",
+        "retracted": "2026-12-23",
+    },
+    "slope discrimination being most accurate at 45 degrees": {
+        "pattern": r"slope[\s\"#]+discrimination[\s\"#]+(is[\s\"#]+)?most"
+                   r"[\s\"#]+accurate",
+        "instead": "45 degrees is Cleveland's target, a starting point and "
+                   "not an optimum",
+        "why": "Talbot, Gerth & Hanrahan (2012) widened the experiment and "
+               "found that errors are not, in general, lowest near 45",
+        "retracted": "2026-12-23",
+    },
+    "position beating length as the case for a dot plot over a bar": {
+        "pattern": r"dot plot beats a bar because position beats length",
+        "instead": "the ordering does not rank a dot plot over a bar",
+        "why": "Cleveland & McGill (1984) take bars on one baseline to be "
+               "read mainly by position along a common scale",
+        "retracted": "2026-12-23",
     },
     "Science publishing a figure type-size range": {
         "pattern": r"Science[^.]{0,40}\d\s*[-–]\s*\d\s*(pt|point)",
@@ -1590,7 +1626,8 @@ def _retraction_corpus():
     tests = sorted(p for p in (ROOT / "tests").glob("*.py")
                    if p.name != pathlib.Path(__file__).name)
     return PROSE_DOCS + [pathlib.Path(inspect.getfile(module))
-                         for module in MODULES.values()] + tests
+                         for module in MODULES.values()] + [
+        SKILL / "assets" / "figure.mplstyle"] + tests
 
 
 def _retraction_text(path):
@@ -1846,6 +1883,20 @@ EXTERNAL_CLAIMS = {
                  "deuteranopic vision, which are the most severe cases of "
                  "colour deficiency.",
     },
+    "the tritan simulation": {
+        "document": "style-guide.md",
+        "anchor": "The simulation `simulate` applies for tritanopia, anchored "
+                  "at 485 and 660 nm. No tritanopic subject tested it.",
+        "source": "Brettel, Viénot & Mollon, JOSA A 14(10), 2647-2655, 1997, "
+                  "abstract and searched passages read from the PDF on "
+                  "Mollon's laboratory site, not the full text",
+        "doi": "10.1364/JOSAA.14.002647",
+        "verified": "2026-12-23",
+        "quote": "These monochromatic stimuli were a yellow of 575 nm and a "
+                 "blue of 475 nm for the protan and deutan simulations, and a "
+                 "red of 660 nm and a blue-green of 485 nm for the tritan "
+                 "simulation. ... A tritanopic subject was not available.",
+    },
     "CAM02-UCS fitted to small and large differences": {
         "document": "style-guide.md",
         "anchor": "Luo, Cui and Li (2006) fitted to small and large colour "
@@ -1914,7 +1965,7 @@ EXTERNAL_CLAIMS = {
     },
     "anomalous trichromacy the commoner form": {
         "document": "style-guide.md",
-        "anchor": "5.71% are anomalous trichromats and 2.28% dichromats",
+        "anchor": "seven European countries and Iran, 5.71% are anomalous trichromats and 2.28% dichromats",
         "source": "Sharpe, Stockman, Jägle & Nathans, in Gegenfurtner & "
                   "Sharpe (eds.), Color Vision: From Genes to Perception, "
                   "Cambridge University Press, 1999, pp. 3-52, Table 1.6",
@@ -1925,7 +1976,10 @@ EXTERNAL_CLAIMS = {
         "quote": "Gender No. Protan Deutan Anomaly Anopia Anomaly Anopia Male "
                  "45,989 1.08 1.01 4.63 1.27 Female 30,711 0.03 0.02 0.36 0.01 "
                  "Table 1.6: Incidences (in percent) for X-chromosome-linked "
-                 "color vision deficiencies in men and women.",
+                 "color vision deficiencies in men and women. The raw numbers "
+                 "were taken from populations in Norway, Switzerland, Germany, "
+                 "Great Britain, France, The Netherlands, Greece, and Iran "
+                 "(the chapter's citations left out).",
     },
     "SIAM line weight": {
         "document": "style-guide.md",
@@ -1985,7 +2039,7 @@ EXTERNAL_CLAIMS = {
     },
     "LaTeX math script sizes": {
         "document": "style-guide.md",
-        "anchor": "never sets math type below 5pt",
+        "anchor": "to a script and a scriptscript size, none below 5pt",
         "source": "LaTeX2e kernel, fontmath.ltx, the DeclareMathSizes table, "
                   "read at texmf-dist/tex/latex/base/fontmath.ltx; LaTeX2e "
                   "font selection guide on math styles",
@@ -2019,13 +2073,20 @@ EXTERNAL_CLAIMS = {
     },
     "Type 3 fonts": {
         "document": "style-guide.md",
-        "anchor": "does not accept Type 3",
-        "source": "IEEE PDF eXpress author requirements; ACM TAPS LaTeX best "
-                  "practices",
-        "no_doi": "two publishers' author-requirement pages, neither deposited",
-        "verified": "2026-07-29",
-        "quote": "Embedded Type 1 or TrueType fonts are required as subset "
-                 "fonts. Type 3 fonts (bitmaps) will not be accepted.",
+        "anchor": 'says "Type 3 fonts are NOT acceptable"',
+        "source": "GECCO 2026 paper submission instructions, "
+                  "gecco-2026.sigevo.org; IEEE Robotics and Automation "
+                  "Society conference support page, ras.papercept.net; IEEE "
+                  "PDF Specification for IEEE Xplore, version 4.01",
+        "no_doi": "two submission pages and a publisher's specification, none "
+                  "deposited",
+        "verified": "2026-12-23",
+        "quote": 'GECCO: "You MUST use Type 1/TrueType fonts for your '
+                 'submission. All fonts must be embedded. Type 3 fonts are NOT '
+                 'acceptable." RAS, a heading: "Why are Type 3 fonts not '
+                 'acceptable?" IEEE 4.01: "PostScript Type 3 fonts are '
+                 'generally not searchable. So it is best to use these fonts '
+                 'only when necessary."',
     },
     "alt text prevalence": {
         "document": "style-guide.md",
@@ -2082,13 +2143,17 @@ EXTERNAL_CLAIMS = {
     "size model tested range": {
         "document": "style-guide.md",
         "anchor": "Szafir (2017) tested steps up to 2 ND(50) and no further",
-        "source": "Szafir, IEEE TVCG 24(1), 392-401, 2017, section 4.1; "
+        "source": "Szafir, IEEE TVCG 24(1), 392-401, 2017, section 4.1 and "
+                  "Table 2; "
                   "read from danielleszafir.com/colordiff_vis2017.pdf",
         "doi": "10.1109/TVCG.2017.2744359",
-        "verified": "2026-10-20",
+        "verified": "2026-12-23",
         "quote": "used steps of 0.5ND(50,Size), 0.75ND(50,Size), "
                  "1ND(50,Size), 1.25ND(50,Size), 1.5ND(50,Size), or "
-                 "2ND(50,Size)",
+                 "2ND(50,Size) ... We tested color difference perception "
+                 "using six different line thicknesses, ranging from 0.05° "
+                 "(1 pixel) to 0.35° ... Table 2, ND(50) at 0.05°: L* 15.35, "
+                 "a* 13.92, b* 19.47",
     },
     "cvd severity matrices": {
         "document": "style-guide.md",
@@ -2144,6 +2209,21 @@ EXTERNAL_CLAIMS = {
                  "sorted vertical axes start with a numerical value strictly "
                  "higher than 0.",
     },
+    "bin count changes a reliability diagram": {
+        "document": "choosing-a-form.md",
+        "anchor": "On one set of rain forecasts, 9, 10 and 11 equal-width bins "
+                  "gave \"drastically distinct\" diagrams",
+        "source": "Dimitriadis, Gneiting & Jordan, Evaluating probabilistic "
+                  "classifiers, arXiv:2008.03033v1, 2020, read in full, "
+                  "sections 2 and 4",
+        "doi": "10.48550/arXiv.2008.03033",
+        "verified": "2026-12-25",
+        "quote": "for which choices of m=9, 10, or 11 equidistant bins yield "
+                 "drastically distinct reliability diagrams. [section 4:] "
+                 "Consistency bands are generated under the assumption that "
+                 "the probability forecasts are calibrated, and so they are "
+                 "positioned around the diagonal.",
+    },
     "truncation inflates bars and lines alike": {
         "document": "choosing-a-form.md",
         "anchor": "found no effect of bar versus line on that rating (39 "
@@ -2168,11 +2248,26 @@ EXTERNAL_CLAIMS = {
         "anchor": "six ranks and not",
         "source": "Cleveland & McGill, JASA 79(387), 1984",
         "doi": "10.1080/01621459.1984.10478080",
-        "verified": "2026-07-29",
-        "quote": "The ordering is position along a common scale; position "
-                 "along non-aligned scales; length, direction, angle; area; "
-                 "volume, curvature; shading, colour saturation. Hue is not "
-                 "ranked.",
+        "verified": "2026-12-23",
+        "quote": "In this section we hypothesize an ordering of the 10 "
+                 "elementary perceptual tasks on the basis of the accuracy "
+                 "with which people can extract quantitative information by "
+                 "using them. ... On a grouped bar chart, unlike on a divided "
+                 "bar chart, all values can be extracted and compared by "
+                 "judging position along a common scale. ... the horizontal "
+                 "distance between the graphical elements being judged varied "
+                 "from 0 cm for Type 1 to 2.8 cm for Type 2 to 5.6 cm for "
+                 "Type 3; Figures 16 and 17 show that errors increased",
+    },
+    "slope errors away from 45 degrees": {
+        "document": "choosing-a-form.md",
+        "anchor": 'errors in comparing slopes "are not minimized around 45°"',
+        "source": "Talbot, Gerth & Hanrahan, IEEE TVCG 18(12), 2613-2620, "
+                  "2012, abstract",
+        "doi": "10.1109/TVCG.2012.196",
+        "verified": "2026-12-23",
+        "quote": "we find that, in general, slope ratio errors are not "
+                 "minimized around 45°.",
     },
     "banking to 45 degrees": {
         "document": "choosing-a-form.md",
@@ -2829,6 +2924,22 @@ def test_test_docstrings_count_the_gallery_it_has(path, pattern):
         f"{_gallery_builder_count()}")
 
 
+def test_the_skill_counts_the_venues_the_table_has():
+    """It said eighteen while the table held 21."""
+    text = " ".join(document("SKILL.md").read_text(encoding="utf-8").split())
+    stated = re.search(r"lists what it knows, ([\w-]+) of them", text)
+    assert {"twenty-one": 21}[stated.group(1)] == len(cf.VENUE_WIDTH_PT)
+
+
+def test_the_style_sheet_quotes_the_measured_tab10_distance():
+    """It said 1.4. The guides said 1.6."""
+    text = (SKILL / "assets" / "figure.mplstyle").read_text(encoding="utf-8")
+    stated = re.search(r"orange and green measure dE ([\d.]+)", text)
+    pair = cp.pair_separation("#ff7f0e", "#2ca02c")
+    assert pair["cvd_kind"] == "protan"
+    assert stated.group(1) == f"{pair['cvd']:.1f}"
+
+
 # The severity sweep's result is quoted in the guide and above `MACHADO` in
 # check_palette.py. Nothing recomputes it here (the sweep takes minutes), so
 # the two copies are held to each other.
@@ -2861,7 +2972,7 @@ def test_the_anomalous_share_is_the_sum_the_table_gives():
         float(v) for v in re.search(r"Male 45,989 ([\d.]+) ([\d.]+) ([\d.]+) "
                                     r"([\d.]+)", entry["quote"]).groups())
     text = " ".join(document(entry["document"]).read_text(encoding="utf-8").split())
-    stated = re.search(r"of the ([\d.]+)% of European men .*? ([\d.]+)% are "
+    stated = re.search(r"of the ([\d.]+)% of men with .*? ([\d.]+)% are "
                        r"anomalous trichromats and ([\d.]+)% dichromats", text)
     total, anomalous, dichromat = (float(v) for v in stated.groups())
     assert anomalous == pytest.approx(p_anomaly + d_anomaly)
@@ -2895,3 +3006,22 @@ def test_the_banking_sampling_numbers_are_the_ones_the_gate_measures():
         plt.close(fig)
     assert [round(m, 3) for m in got_median] == pytest.approx(medians, abs=0.01)
     assert round(min(got_arc), 2) == arc_lo and round(max(got_arc), 2) == arc_hi
+
+
+def test_a_prediction_interval_is_as_much_wider_as_the_guide_says():
+    """`s*sqrt(1 + 1/n)` over `s/sqrt(n)`, at the same t quantile."""
+    text = " ".join(document("choosing-a-form.md").read_text(
+        encoding="utf-8").split())
+    ratio, n = re.search(r"([\d.]+) times at n = (\d+)", text).groups()
+    n = int(n)
+    exact = (1 + 1 / n) ** 0.5 / (1 / n) ** 0.5
+    assert exact == pytest.approx((n + 1) ** 0.5)
+    assert float(ratio) == round(exact, 1)
+
+
+def test_a_bin_midpoint_moves_a_calibrated_model_off_the_diagonal():
+    """The guide's reason for plotting a bin at its mean prediction."""
+    predictions = [0.01, 0.01, 0.01, 0.09]       # crowded low in 0 to 0.1
+    expected_frequency = sum(predictions) / 4    # calibrated: P(event) = p
+    assert expected_frequency == pytest.approx(0.03)
+    assert abs(expected_frequency - 0.05) > 0.01

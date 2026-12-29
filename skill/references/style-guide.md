@@ -41,7 +41,7 @@ page.
 plt.style.use("figure.mplstyle")
 
 STYLE:       journal figure, no shadows/cards/chips
-             dashing = unobserved/projected/threshold only
+             dashing = unobserved/projected/threshold, or a named series
              layout = constrained_layout
 
 COLOR:       categorical  Okabe-Ito, first N in order
@@ -224,7 +224,10 @@ reports, adjacent normal-vision ΔE 31.5, all-pairs ΔE 12.8/21.6.
 
 **Take slots in order.** One series takes orange. Three take orange, sky blue,
 and bluish green. Never cherry-pick by meaning. There is one limit rather than
-two: the first six slots clear all-pairs, and there is no seventh hue.
+two: the first six slots clear all-pairs, and six is what the published set
+leaves once black and yellow are held out. The limit is chosen, not measured.
+`#90183c` clears both separation floors against all six, and whether readers can
+use seven hues was not tested here.
 
 The all-pairs limit has been wrong twice, in both directions. It was written as
 four for a long time and nobody had run it. Measured, it became five, because
@@ -306,7 +309,8 @@ in lightness and was never meant to be.
 
 `RdBu` is ColorBrewer, colorblind-safe, and in matplotlib. Its midpoint is
 `#f6f7f7`{ .sw style="--c:#f6f7f7" }. Never put a hue at the midpoint, and never
-use two cool poles.
+use two cool poles. Moreland (2009) also passes the map through an unsaturated
+colour.
 
 **Take discrete levels from inside the ends, the way viridis is windowed.** Its
 ends as shipped are `#67001f`{ .sw style="--c:#67001f" } and
@@ -368,7 +372,7 @@ constant below is defined and where the OKLab conversion and the lightness
 reading happen. The split is the porting story: the kind measure travels with
 the stdlib-only module.
 
-The measure works in three steps:
+The measure works in four steps:
 
 - Anything under `CMAP_QUALITATIVE_N = 40` levels is qualitative, and goes to
   the categorical gates instead.
@@ -379,6 +383,10 @@ The measure works in three steps:
   `CMAP_BACKTRAVEL_MAX = 0.02` over the whole map is sequential. Under it over
   both halves is diverging, or cyclic when the two ends are within
   `CMAP_WRAP_DE_MAX = 1.0` of each other in CAM02-UCS ΔE, about 2 CIELAB.
+- A diverging map cut to unequal arms turns at its neutral centre instead of the
+  middle. The two arms are then measured from the lightest or darkest colour, if
+  its OKLab chroma is under `CMAP_CENTER_CHROMA_MAX = 0.10`. `RdBu` cut to 0.3
+  through 1.0 is diverging.
 
 The 18 maps in the registry that reach that last branch wrap at 0.000 and 0.376,
 the two twilights, or at 27.963 and above, everything diverging. Any threshold
@@ -386,7 +394,9 @@ between 0.4 and 27 sorts them the same way.
 
 Everything else is `misc`, and `misc` is the only outcome that fails. `jet`,
 `rainbow`, `hsv`, and `gist_ncar` land there. A reader cannot order two values in
-any of them, and ordering is what a colormap is for.
+any of them, and ordering is what a colormap is for. Such maps remain
+prevalent in science (Crameri et al., 2020). cividis is one built the other way,
+optimised for deuteranomaly (Nuñez et al., 2018).
 
 The thresholds are empirical, measured across matplotlib's registry against
 `cmasher.get_cmap_type()` as an oracle. The margins, the three adjudicated
@@ -449,15 +459,18 @@ The gates are lightness band, chroma floor, CVD separation ≥ 10.5,
 normal-vision ≥ 21, and contrast ≥ 3:1. Separations are CAM02-UCS ΔE. CVD gating
 covers protanopia and deuteranopia, the red-green forms, which reach about 8% of
 European men and 4-6.5% of Chinese and Japanese men (Birch, in the references).
-Tritan is reported but not gated, because a gate at the same floor would fail
-Okabe-Ito's own orange against reddish purple, at 10.1. Surface defaults to white, and `--surface` sets a
+Tritan is reported but not gated, because its simulation is the less tested one.
+Brettel et al. (1997) had no tritanopic subject, and DaltonLens notes that
+Machado's model does not work well for tritanopia. At the same floor, orange
+against reddish purple would miss, at 10.1. Surface defaults to white, and `--surface` sets a
 tinted page.
 
 **Dichromacy is not the worst case, so the separation row is swept over
 severity.** Colour vision deficiency includes anomalous trichromacy, meaning a
 cone whose peak sensitivity is shifted rather than one that is missing. It is
-the commoner form: of the 7.99% of European men with a red-green deficiency in
-Sharpe et al.'s Table 1.6, 5.71% are anomalous trichromats and 2.28% dichromats.
+the commoner form: of the 7.99% of men with a red-green deficiency in Sharpe et
+al.'s Table 1.6, which samples seven European countries and Iran, 5.71% are
+anomalous trichromats and 2.28% dichromats.
 Simulating only the endpoint would be sound if the endpoint were the hardest
 view.
 
@@ -515,10 +528,11 @@ is true, and it is a coincidence: it computed them through a whole-cube ratio
 against a metric that had no calibration.
 
 **What is evidence for them.** The floors were derived without reference to any
-palette. Run against the published Okabe-Ito eight-colour set, `CVD_TARGET`
-clears all 28 pairs and `NORMAL_FLOOR` misses exactly one: orange `#E69F00`
-against yellow `#F0E442`, at 20.75. Yellow is one of the two colours the shipped
-cycle already drops. The result is pinned in
+palette. The six shipped slots lie in the gamut the bridge was measured over, and
+clear both floors on all 15 pairs. The other 13 pairs of the published
+eight-colour set include black or yellow, which lie outside it. They clear
+`CVD_TARGET`, and one misses `NORMAL_FLOOR`: orange `#E69F00` against yellow
+`#F0E442`, at 20.75. The result is pinned in
 `test_okabe_ito_yellow_beside_its_orange_misses_the_normal_vision_floor`.
 
 That agreement depends on the metric. In Stone et al.'s own per-axis model at
@@ -529,10 +543,12 @@ CAM02-UCS bridge is a median, not a per-pair conversion, and it is what passes
 them. The Okabe-Ito result supports the floors' scale, not their placement to
 within a pair.
 
-The gate stays in CAM02-UCS anyway, because the 4× that fails those pairs is an
-extrapolation. Szafir (2017) tested steps up to 2 ND(50) and no further, and the model is linear through zero, so 2 ND(50) is
-already its predicted 100% detection. Inside that range the model disagrees with
-the gate twice on the shipped cycle under simulation. Bluish green `#009E73`
+The gate stays in CAM02-UCS anyway. Both 4× rules are judgements, and both go
+past the evidence: Szafir (2017) tested steps up to 2 ND(50) and no further, and
+the model is linear through zero, so 2 ND(50) is already its predicted 100%
+detection. CAM02-UCS is preferred because it was fitted to large colour
+differences as well as small ones. At 2 ND(50) the model disagrees with the gate
+twice on the shipped cycle under simulation. Bluish green `#009E73`
 against reddish purple `#CC79A7` reads 1.54 ND(50) under Machado deuteranopia
 and 1.66 under Viénot; blue `#0072B2` against the same purple reads 1.94 under
 Machado protanopia and 2.10 under Viénot. CAM02-UCS puts them at 14.76 and
@@ -542,10 +558,14 @@ than gated: no study maps any multiple of ND(50) onto identifying a series
 against its legend.
 
 **Why there is still no size-weighted gate.** A gate multiplying the floors by
-Stone et al.'s size ratio was built and thrown away. Publication line widths are
-far below the range the model was fitted over: a 1pt stroke is 0.05° at reading
-distance, two decades outside the data, and extrapolating the fit there produces
-a number nothing supports.
+Stone et al.'s size ratio was built and thrown away. A 1pt stroke is 0.05° at
+40cm, 6.6 times smaller than the smallest target the model was fitted to, so its
+ratio there is an extrapolation.
+
+Szafir (2017) measured lines at 0.05°. The CIELAB difference seen half the time
+was 15.35 on L\*, 13.92 on a\* and 19.47 on b\*, a mean of 16.2. Through the 1.99
+above, `CVD_TARGET` is 1.3 times that mean and `NORMAL_FLOOR` 2.6 times, against
+the 2 and 4 they are at a third of a degree.
 
 So the rule is a rule and not a gate. **A hairline is where a palette gets
 tested, so give thin strokes the widest-separated slots, and do not lean on a
@@ -612,7 +632,9 @@ through the data.
 - Status colors are status only.
 - Color follows the entity, not its rank.
 - Sequential is monotone in lightness, evenly stepped. Never jet.
-- Dashing means unobserved, projected, or threshold, and nothing else. Pass
+- Dashing means unobserved, projected, or threshold. It may also tell two series
+  apart when a legend or a direct label names both. Do not use both meanings in
+  one figure. Pass
   `linestyles="solid"` to `contour` on signed data, because matplotlib dashes
   negative levels by default, and that reads here as a hedge the contour is not
   making.
@@ -642,11 +664,13 @@ The scale is per figure because the shrink differs. A 14in figure on a 750pt
 slide shrinks to 0.74x, an 8.6in one is 1.21x, and the same 10pt label is fine in
 one and illegible in the other.
 
-**The floor is 6pt, the minimum PNAS publishes.** PNAS requires
+**The floor is 6pt, the minimum PNAS publishes, and it is for print.** A slide is
+read from the back of a room, so raise `TYPE_FLOOR_PT` there. This guide has no
+measured number for slides. PNAS requires
 numbers, letters and symbols no smaller than 6pt after reduction, which is the
 same requirement its guidelines also state as 2mm. Science publishes no text
-floor at all: it asks for a 6pt minimum on *symbols*, 0.5pt on line widths, and
-10pt bold part labels. Nature sets a 5pt minimum and a 7pt maximum for text in
+floor at all: it asks for a 6pt minimum on *symbols* and 0.5pt on line widths.
+Nature sets a 5pt minimum and a 7pt maximum for text in
 figures, so with a Nature venue text over 7pt fails
 (`VENUE_TYPE_CEILING_PT`). Its panel labels are the exception: 8pt bold,
 upright and lowercase (`VENUE_PANEL_LABEL_PT`).
@@ -680,15 +704,16 @@ a defect. LaTeX does it, as below.
 
 The floor for a script is 5pt, which is where two independent sources land. The
 LaTeX2e kernel's own table, in `fontmath.ltx`, maps every body size from 5pt to
-25pt to a script and a scriptscript size, and never sets math type below 5pt at
-any of them; Nature publishes 5pt as its minimum for any text in a figure.
+25pt that it lists to a script and a scriptscript size, none below 5pt. A size it
+does not list, such as 7.5pt, takes 0.7 and 0.5 of the base instead. Nature
+publishes 5pt as its minimum for any text in a figure.
 
 What that catches is matplotlib's alone. LaTeX has three math sizes and
 `\scriptscriptstyle` serves every level below the first, so nesting deeper than
 two stops shrinking. matplotlib, in `matplotlib._mathtext`, keeps multiplying by
-0.7 for six levels, down to a ninth of the base. Figures rendered through
-`usetex` are exempt for the same reason: real LaTeX clamps, so there is nothing
-to catch.
+0.7 for six sizes, down to a sixth of the base. Figures rendered through
+`usetex` are exempt from the row because LaTeX stops at the second level. At a
+size outside its table they can still print under 5pt: 7.5pt gives 3.7pt.
 
 The fix is to cut a level of nesting or raise the base size. `$x_{i_{j_{k}}}$`
 is nearly always better written as two symbols and a definition in the caption.
@@ -725,18 +750,18 @@ reduced size for line widths, and the axis rule, the ticks, the grid and any
 marker outline that carries the mark are measured against that rather than
 against the data floor.
 
-**Embed fonts as Type 42.** matplotlib defaults to Type 3. IEEE PDF eXpress
-takes embedded Type 1 or TrueType and does not accept Type 3, so the upload is
-refused before a reviewer sees it. ACM and Elsevier check embedding in
-production instead, which is the same problem surfacing after acceptance rather
-than a milder one. The figure renders identically either way, so nothing on screen
-tells you before the upload or the production check does. `figure.mplstyle` sets
+**Embed fonts as Type 42.** matplotlib defaults to Type 3, which some venues do
+not accept. GECCO 2026, an ACM conference, says "Type 3 fonts are NOT
+acceptable", and the submission site of IEEE's robotics society has a section on
+why they are "not acceptable". IEEE's PDF specification (4.01) is milder: use
+them "only when necessary". The figure renders identically either way, so nothing
+on screen tells you. `figure.mplstyle` sets
 `pdf.fonttype: 42` and `ps.fonttype: 42`.
 
 **Describe the figure.** Across 100,000 public notebooks, 99.81% of
 programmatically generated images shipped with no alt text (Potluri et al., in
-the references), and matplotlib was the charting library behind more of them
-than anything else.
+the references). matplotlib was the charting library those notebooks imported
+most.
 
 Call `describe(fig, ...)`, then
 `savefig(path, metadata=alt_metadata(fig, path))`, passing the path a second
@@ -853,6 +878,11 @@ repeatedly, come from this literature. The thresholds are this project's.
   https://doi.org/10.1002/(SICI)1520-6378(199908)24:4%3C243::AID-COL5%3E3.0.CO;2-3.
   The simulation `simulate` applies for protanopia and deuteranopia, without the
   paper's gamut compression. The paper reports no test with dichromat observers.
+- Brettel, H., Viénot, F. & Mollon, J. D. (1997). Computerized simulation of
+  color appearance for dichromats. *Journal of the Optical Society of America A*
+  14(10), 2647-2655. doi:10.1364/JOSAA.14.002647. The simulation `simulate`
+  applies for tritanopia, anchored at 485 and 660 nm. No tritanopic subject
+  tested it.
 - Luo, M. R., Cui, G. & Li, C. (2006). Uniform colour spaces based on CIECAM02
   colour appearance model. *Color Research & Application* 31(4), 320-330.
   doi:10.1002/col.20227. CAM02-UCS, the space the separation floors are

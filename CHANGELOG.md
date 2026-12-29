@@ -107,7 +107,19 @@ behind a threshold this project enforces.
 - `check_figure.figures_from_script(path, argv=(), *, cwd=None)` and
   `check_figure.py --script PATH [--venue NAME] [-- ARGS]`: exit 0, 1, or 2
   when the script built no figure. `tests/test_script_route.py`.
+- `examples/misviz_synth_sweep.py`: per-row fire counts over a Misviz-synth
+  split, with 95% Wilson intervals, `MAPPED` and `DESIGNED_DISAGREEMENTS`.
+  Errors are counted by stage (`input`, `chart`, `audit`) and type; rows
+  marked `NOTHING_TO_CHECK`, `DID_NOT_RUN` or `GATE_RAISED` are counted apart
+  from passes. `--labels`, `--chart-type`, `--misleader`, seeded `--limit`,
+  `--resume`.
+  The interval is over `judged`: a row that raised or did not run is left out,
+  and "nothing to check" counts as a miss only on a chart that carries the label.
+  `tests/test_misviz_sweep.py`.
 - `docs/design.md`: "Why there is no file route".
+- `check_palette.CMAP_CENTER_CHROMA_MAX = 0.10`.
+- `choosing-a-form.md`: a Calibration section and table row, credible and
+  prediction intervals, and Dimitriadis et al. (2020).
 
 #### Changed
 
@@ -372,9 +384,77 @@ behind a threshold this project enforces.
 - `choosing-a-form.md` Baselines: the heading is "bars need zero, and no axis
   range is neutral"; a paragraph reports Correll et al.'s Experiment One.
   `SKILL.md`'s dot-plot reason is the misstated ratio.
+- `suggest_fixes.REMEDIES`: the text and snippets of `Axis redundancy`,
+  `Mark ratio` and `Colormap kind` changed.
+- `examples/gallery.py` (`forms`): the reliability panel bins 2000 cases 200 to
+  a bin, each with a 95% Wilson interval.
+- The docs load Mermaid on the design page only, and gallery images lazily.
 
 #### Fixed
 
+- `VENUE_WIDTH_PT["article-a4"]`: 418.25 is now 345.0.
+- `bars_rest_on_a_shared_edge`: a stacked bar is matched to the bar below it by
+  position, not by equal x and width.
+- `check_form`: every `BarContainer` on an axes is read, in both directions.
+- `suggest_fixes.py`, Colormap kind: the snippet changes only the maps in
+  `flagged`.
+- `check_form`: a cut baseline is read on every scale that can show zero, not on
+  `linear` alone.
+- `check_form`: a bar with a NaN or infinite edge is skipped. It raised.
+- `check_mark_ratio`: a ratio within 1e-6 of `MARK_RATIO_MAX` passes, and a
+  failing one is printed rounded up. The snippet in `suggest_fixes.py` ignores
+  sizes of 0.
+- `audit`, `report`, `audit_json`, `page_scale`: ValueError when `scale` is not
+  finite and above 0, or `placed_frac` is outside (0, 1].
+- `check_palette.check` raises ValueError on an empty palette, and the command
+  exits 2. `Step uniformity` passes a ramp of one step.
+- `check_redundancy` fails a panel that hides its tick labels beside a panel on
+  other limits, within the new `SCALE_MATCH_TOL`. `gallery-encoding` shows the
+  y tick labels of (b) and (c). The snippet in `suggest_fixes.py` sets one set of limits before
+  `label_outer`.
+- `check_type_size`: the `[FIX]` under the floor names the size to set.
+- `check_text_readability`: casing under `FURNITURE_FLOOR_PT` on the page is not
+  read as the label's ground.
+- `check_text_readability` and `check_palette`: a failing value is printed rounded
+  away from its limit.
+- `check_form`: an axis that starts within float noise of zero starts at zero.
+- `check_banking`: a value a log or logit axis cannot place is a gap, and a line
+  with a repeated x is read.
+- `check_overplotting`: a hidden scatter is skipped.
+- `check_contour_dash`: dashes passed as `linestyles` are not reported.
+- The pie and 3D cases of `check_form`, and the `placed_frac` warning of
+  `check_type_size`, carry a `[FIX]`.
+- `check_palette`: the CVD and contrast fixes say that a direct label does not
+  clear the row.
+- `style-guide.md` lists Brettel, Viénot & Mollon (1997).
+- `ALPHA_RAMP_MIN_STEPS` is 2, not 3.
+- `check_form`: the `[FIX]` for a cut baseline is to start the axis at zero.
+- `check_mark_contrast`: a line is offered a darker hue only, and an outline is
+  given its minimum width.
+- `--venues` and `docs/cli.md` round widths in inches down.
+- `check_series_color` warns on a series under `MARK_CONTRAST_MIN` that only a
+  legend names.
+- An unlabelled line within the new `NEUTRAL_SPREAD_MAX` of grey is furniture to
+  `check_series_color`.
+- Colours within the new `HUE_SPELLING_TOL` are one hue to `check_series_color`
+  and `check_identity_channel`, unless one kind of artist labels them apart.
+- `style-guide.md` and `SKILL.md`: a dash may tell two series apart when a legend
+  or a direct label names both.
+- `docs/tutorial.md` labels its curves directly. `gallery-density` and
+  `gallery-classifiers` key no series under 3:1.
+- `check_identity_channel`: text passes the row only when it names the series, or
+  when there are as many unmatched texts as unnamed series. The message says "by
+  hue alone" only when no dash, marker, mark type or hatch differs.
+- `check_fonts`, `check_banking` and `check_type_size`: `[FIX]` and `[WHY]` text.
+- `figure.mplstyle`: the Type 3 comment.
+- `choosing-a-form.md`: the status of the Cleveland and McGill ordering, dot
+  plots against bars, grouped bars, and banking to 45 degrees. References: Talbot
+  et al. (2012).
+- `style-guide.md`: Sharpe et al.'s sample, the size model on thin lines, LaTeX's
+  script sizes, matplotlib's smallest script, Type 3 and the notebook count.
+  Science's part-label size is removed.
+- `EXTERNAL_CLAIMS`: one entry added, five corrected. `RETRACTED_CLAIMS`: three
+  entries added, and the sweep reads `figure.mplstyle`.
 - `check-figure` exits 2 on an argument it does not recognise, on `--venue` or
   `--` without `--script`, and on a bare script path. `--help` prints the
   options.
@@ -384,6 +464,19 @@ behind a threshold this project enforces.
   raise" is retracted. `test_the_design_page_states_the_sweep_counts` reads the
   counts back; `RETRACTED_CLAIMS["no gate being known to raise"]` holds the
   other.
+- `examples/gallery.py`: `forms` calls its reliability curve over-prediction;
+  `uncertainty` draws and names a 95% confidence interval; `density` keys mark
+  area; `survival` prints numbers at risk and limits "above the control" to
+  after the first week; `trendmap` tests against a positive standard error;
+  `dose_response` draws least-squares fits.
+- `zensical.toml`: `anchor_linenums` is off.
+- `cmap_kind` and `cmap_kind_rgb`: a diverging map cut to unequal arms is
+  `diverging`. It was `misc`, which fails `Colormap kind`.
+- Every row that reads a legend finds one added with `ax.add_artist`.
+  `Label attribution` failed its entries as direct labels.
+- `marker_extent_pt`, `check_overplotting` and the ground read round a mark: the
+  edge stroke is measured with the marker's joins and caps. One stroke width was
+  added to every shape.
 
 #### Removed
 
@@ -391,6 +484,67 @@ behind a threshold this project enforces.
   `docs/design.md`.
 
 ### Why it changed
+
+`article` 10pt on `a4paper` sets `\textwidth` to 345pt on TeX Live 2026, the same
+as on letter paper. The row's 418.25 is the width with the `geometry` package
+loaded. Type reported at 6.5pt printed at 5.4pt. A figure measured against the
+row may now fail `Type size` or `Line weight`. A document that loads `geometry`
+sets `CONTENT_WIDTH_PT` instead.
+
+Three findings of the 2026-12-23 audit. All 400 truncated stacks tried whose
+layers computed x as `i * 0.1 * 3` and `i * 0.3` passed `Form`, because the two
+differ in the last bit. Floating bars on an axes cleared a cut series drawn
+beside them. A waterfall whose total bar is its own container now fails on a cut
+axis: that bar starts at zero. The colormap snippet set every panel to `viridis`,
+`RdBu` and `twilight` included.
+
+Bars cut at 10 passed `Form` on `symlog` and on a square-root `function` scale.
+One "n = 12" in the axes passed `Identity channel` for two unnamed lines. In the
+example figures and matplotlib's, every direct label repeats its series' `label=`,
+so a label in other words is still counted and reported as assumed.
+
+One missing category raised inside `Form`, which failed the build. Clipping sizes
+at five times the smallest left `Mark ratio` failing on 139 of 400 random arrays,
+because the ratio lands a few bits over 5. `scale=nan` passed `Type size`, and so
+did `placed_frac=48` for 0.48, at 530pt. `check_palette.py ""` printed `ALL CHECKS
+PASS`, so an unset shell variable passed a build.
+
+`label_outer` hides a scale without matching it. On panels at 1.10 and 2.09 it
+cleared `Axis redundancy` and left two curves of different size drawn alike.
+`gallery-encoding` had the same fault: the unnumbered gridlines of (b) and (c)
+sat at other heights than the numbered ones of (a).
+"Cut words" could not clear `Type size`, which reads size and not length. Casing
+of width 0 passed a label on black. `#777777` on white failed as "4.5:1 (text
+needs 4.5:1)". `set_ylim(0.1 + 0.2 - 0.3, 4)` failed `Form` at 5.6e-17.
+
+Two zeros in a curve on a log axis made `Banking` ask for a panel 368x wider,
+where NaN in their place gave 1.6x. One repeated x dropped a line that needed
+40x. `Contour dash` called an author's own dashes automatic, and its fix removed
+them.
+
+A 50% and a 95% interval counted as two alpha levels, and three intervals as
+one. An orange line outlined in black still failed `Mark contrast`, whose fix
+was the outline. A 1pt line authored at the printed width printed at 0.99pt at
+`icml`.
+
+Some reasons were wrong where the rules stand. A seventh hue can clear the
+floors. Tritan was left ungated because the project's palette would miss, and
+that palette was also evidence for the floors. One 4x rule was preferred to
+another for being less of an extrapolation. The 6pt floor comes from print.
+
+`check_palette` warned on orange and sky blue and `audit` passed them under a
+legend, which the guide says is not a direct label. The tutorial ended on that
+figure. A zero line passed in `#777570` and failed in `#777571`. A line in a hex
+failed against its own band in the same RGB rounded to two decimals. The guide
+reserved dashes for hedges while `Series color` advised them for series.
+
+The guides were read against their sources again. Cleveland and McGill (1984)
+"hypothesize" their ordering and read bars on one baseline by position, so it
+does not rank a dot plot over a bar. Talbot et al. (2012) found slope errors are
+not lowest near 45 degrees in general. The rule quoted for IEEE PDF eXpress was
+on no IEEE page read. Szafir (2017) measured lines at 0.05 degrees, where the
+guide said nothing supported a number. `fontmath.ltx` sets no floor for a size it
+does not list: LaTeX sets the second-level script of 7.5pt type at 3.7pt.
 
 Two cited papers had no recorded reading. Viénot et al. (1999), read in full,
 gives the matrices `CVD` holds; with the paper's gamut compression added,
@@ -412,7 +566,7 @@ that quote or describe them.
 
 A figure with no description, or a pale yellow line on white, passed the audit,
 so a build could not enforce either. The mode is opt-in because a caption often
-is the description, and because 15 of the 25 example figures fail Mark contrast,
+is the description, and because 13 of the 25 example figures fail Mark contrast,
 14 of them on the style sheet's orange or sky blue. Over the 382 matplotlib
 gallery figures, 115 fail it and 41 warn.
 
@@ -909,6 +1063,48 @@ A figure could reach the audit only from Python, so a script that ends in
 collects saved figures as well as open ones because a script that closes each
 figure after saving leaves none open. The archived SVG checker stays archived;
 the design page now says why, where it had lived only in notes.
+
+Every test that shows a row firing uses a figure this project drew. Misviz-synth
+labels its charts with its own generator, and four of its twelve misleaders map
+to Form or Dual axis. Its test split holds 2,343 charts, 850 of them with no
+misleader. The code that draws each chart is on TUdatalib only, so the sweep
+has not been run. Its archive layout is read from the labels file and
+upstream's loaders, not from the archive; the tests run a fake archive in that
+layout. The labels file is sorted by misleader, so `--limit` samples at random.
+
+**Six gallery figures said something their data did not.** The trend map's noise
+field went negative in 812 of 2501 cells, which drew those cells as significant
+whatever their trend. The reliability diagram was under the diagonal in every
+bin and called the model overconfident. The "fitted" Hill curves were the
+functions that generated the points. The interval band had no level, mark area
+had no key, and the treated arm starts below the control. Every number in those
+descriptions resolved, so `tests/test_alt_text_numbers.py` now tests the
+sentences too.
+
+**Line anchors took the keyboard.** `anchor_linenums` puts an empty link on
+every code line: 165 of the first 260 tab stops on the tutorial.
+
+**A cut diverging map failed.** `cmap_kind` split a map at its middle sample, so
+`RdBu` from 0.3 to 1.0, cut to keep zero neutral on data from -2 to 5, read as
+two reversals. It now also tries the lightest and darkest samples, where the
+colour is near neutral. Without that ceiling `jet`, `cool`, `ocean` and `spring`
+would pass. No whole map in matplotlib's registry changes kind. A cut of
+`terrain`, `gist_earth` or `gist_stern` that turns once at a dull colour now passes too.
+
+**A second legend hides the first.** `ax.get_legend()` returns the last one
+made, so a legend kept with `ax.add_artist(ax.legend(...))` was not one to any
+row.
+
+**Marker outlines were one size for every shape.** At a 1pt edge `"^"` measured
+0.6pt narrow and `"+"` 0.9pt wide against the render. On 840 random clouds of 40
+to 259 marks, 47 `Overplotting` verdicts change: 43 `+`, `x` and `*` clouds stop
+warning, and four `^` and `D` clouds start. No example figure changes.
+
+**The guide skipped a form the skill names.** `SKILL.md` lists reliability
+diagrams and no guide covered them. The gallery's own showed neither a count nor
+an interval.
+
+**Every docs page loaded a 2.6 MB diagram engine.** One page has a diagram.
 
 ## 0.10.0 — 2026-09-30
 

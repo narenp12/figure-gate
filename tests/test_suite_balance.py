@@ -59,6 +59,7 @@ GATE = {
     "test_config",                    # the threshold file, read and refused
     "test_strict_accessibility",      # the opt-in rows, one defect each
     "test_script_route",              # a script's figures, collected and audited
+    "test_misviz_sweep",              # the Misviz-synth harness, on a fake archive
     "test_tutorial",                  # the tutorial's figures, row by row
 }
 

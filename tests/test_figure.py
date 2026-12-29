@@ -704,6 +704,17 @@ def test_mark_ratio_still_judges_a_size_encoded_scatter():
     assert ok is False, detail
 
 
+def test_mark_ratio_never_prints_a_failure_as_its_limit():
+    fig, ax = plt.subplots()
+    marks = ax.scatter([0, 1], [0, 1], s=[10, 50.1])
+    failed, detail = cf.check_mark_ratio(fig)
+    marks.set_sizes([10, 50])
+    at_limit, _ = cf.check_mark_ratio(fig)
+    plt.close(fig)
+    assert failed is False and "area 5.1x" in detail, detail
+    assert at_limit is True
+
+
 def test_mark_ratio_tells_an_ornament_from_an_encoding_in_its_advice():
     """The verdict is the same for both; the advice must not be. Capping the
     range is right for one mark stuck on top of a plot and destroys a graded
@@ -986,6 +997,8 @@ def test_matplotlib_still_shrinks_scripts_without_a_floor():
     from matplotlib import _mathtext
     assert _mathtext.SHRINK_FACTOR == 0.7
     assert _mathtext.NUM_SIZE_LEVELS >= 3
+    # `style-guide.md`: "down to a sixth of the base".
+    assert round(1 / 0.7 ** (_mathtext.NUM_SIZE_LEVELS - 1)) == 6
     sizes = [cf._script_min_pt(_labelled(lbl, 10)[1].xaxis.label)
              for lbl in (r"$x_i$", r"$x_{i_j}$", r"$x_{i_{j_k}}$")]
     plt.close("all")
@@ -1536,13 +1549,16 @@ def test_form_catches_a_3d_axes():
 
 def test_form_catches_a_truncated_bar_baseline():
     """Bar length encodes the value, so a cut baseline misstates every ratio on
-    the chart. The fix is the form, not the axis."""
+    the chart. The row names the axis first: starting it at zero clears it."""
     fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
     ax.bar([1, 2, 3], [101, 103, 108])
     ax.set_ylim(100, 110)
     ok, rows = cf.audit(fig)
-    plt.close(fig)
     assert gates(rows)["Form"] is False
+    assert "[FIX] start the axis at zero" in cf.check_form(fig)[1]
+    ax.set_ylim(0, 110)
+    assert cf.check_form(fig)[0] is True
+    plt.close(fig)
 
 
 def test_an_honest_bar_chart_keeps_its_baseline_and_passes():
@@ -1574,6 +1590,50 @@ def test_a_dot_plot_is_the_sanctioned_alternative_and_passes():
     ok, rows = cf.audit(fig)
     plt.close(fig)
     assert gates(rows)["Form"] is True
+
+
+@pytest.mark.parametrize("horizontal", [False, True])
+@pytest.mark.parametrize("scale, kw", [
+    ("symlog", {}), ("asinh", {}),
+    ("function", {"functions": (lambda v: v ** 0.5, lambda v: v ** 2)}),
+], ids=["symlog", "asinh", "sqrt"])
+def test_a_cut_baseline_is_read_on_any_scale_that_holds_zero(scale, kw, horizontal):
+    """Only `linear` was read, and these can all start at zero."""
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    (ax.barh if horizontal else ax.bar)([1, 2, 3], [20, 25, 30])
+    (ax.set_xscale if horizontal else ax.set_yscale)(scale, **kw)
+    verdicts = []
+    for low in (10, 0):
+        (ax.set_xlim if horizontal else ax.set_ylim)(low, 31)
+        verdicts.append(cf.check_form(fig)[0])
+    plt.close(fig)
+    assert verdicts == [False, True]
+
+
+def _ln(v):
+    import numpy as np
+    return np.log(v)
+
+
+def _exp(v):
+    import numpy as np
+    return np.exp(v)
+
+
+@pytest.mark.parametrize("scale, kw, lim", [
+    ("log", {}, (10, 31)), ("log", {"nonpositive": "mask"}, (10, 31)),
+    ("logit", {}, (0.1, 0.9)),
+    ("function", {"functions": (_ln, _exp)}, (10, 31)),
+    ("functionlog", {"functions": (lambda v: v * 2, lambda v: v / 2)}, (10, 31)),
+], ids=["log", "log mask", "logit", "function log", "functionlog"])
+def test_a_scale_that_cannot_hold_zero_is_not_a_cut_baseline(scale, kw, lim):
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.bar([1, 2, 3], [0.8 * lim[1], 0.6 * lim[1], 0.9 * lim[1]])
+    ax.set_yscale(scale, **kw)
+    ax.set_ylim(*lim)
+    ok, detail = cf.check_form(fig)
+    plt.close(fig)
+    assert ok is True, detail
 
 
 # --- bars drawn as raw patches ----------------------------------------------
@@ -1780,6 +1840,116 @@ def test_a_stacked_bar_chart_on_a_cut_axis_still_fails():
     assert ok is True, detail
 
 
+@pytest.mark.parametrize("draw", [
+    lambda ax, np: ax.bar([0, 1, 2], [20, np.nan, 25]),
+    lambda ax, np: ax.bar([0, 1, 2], [20, np.inf, 25]),
+    lambda ax, np: ax.bar([0, 1, 2], [20, 22, 25], bottom=[0, np.nan, 0]),
+    lambda ax, np: ax.bar([0, 1, 2], np.ma.masked_values([20, -1, 25], -1)),
+    lambda ax, np: ax.bar([0, 1, 2], [np.nan] * 3),
+], ids=["nan", "inf", "nan bottom", "masked", "all nan"])
+def test_a_missing_bar_does_not_stop_the_others_being_read(draw):
+    """Rounding a NaN base raised, and one missing category failed the build."""
+    import numpy as np
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    draw(ax, np)
+    verdicts = []
+    for low in (10, 0):
+        ax.set_ylim(low, 30)
+        verdicts.append(cf.check_form(fig)[0])
+    _, rows = cf.audit(fig)
+    plt.close(fig)
+    assert verdicts == [False, True]
+    assert not [r for r in rows if cf.GATE_RAISED in r[2]]
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+@pytest.mark.parametrize("nudge, width", [(1e-16, 0.1), (0.0, 0.06), (0.0, 0.14)],
+                         ids=["float noise", "narrower top", "wider top"])
+def test_a_stack_with_uneven_columns_is_still_a_stack(by_hand, nudge, width):
+    """Columns were matched by exact x and width. 0.1 * 3 is not 0.3, and every
+    one of 400 truncated stacks whose layers computed x those two ways passed."""
+    from matplotlib.patches import Rectangle
+    low, high = [4.0, 5.0, 3.0, 6.0], [2.0, 1.0, 3.0, 2.5]
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    for i in range(4):
+        x = i * 0.1 * 3 if nudge else i * 0.3
+        for at, w, h, b in ((x, 0.1, low[i], 0), (i * 0.3, width, high[i], low[i])):
+            if by_hand:
+                ax.add_patch(Rectangle((at - w / 2, b), w, h, color=OKABE[0]))
+            else:
+                ax.bar(at, h, w, bottom=b, color=OKABE[0])
+    ax.set_xlim(-0.2, 1.1)
+    verdicts = []
+    try:
+        for bottom in (0.5, 0):
+            ax.set_ylim(bottom, 10)
+            assert cf.bars_rest_on_a_shared_edge(ax, vertical=True)
+            verdicts.append(cf.check_form(fig)[0])
+    finally:
+        plt.close(fig)
+    assert verdicts == [False, True]
+
+
+def test_touching_waterfall_segments_are_not_a_stack():
+    """At width 1 each segment shares an edge with the next, and an edge is not
+    a column."""
+    fig, ax = plt.subplots(figsize=(6, 3.4), constrained_layout=True)
+    ax.bar([0, 1, 2, 3], [4, 2, 5, 1], width=1.0, bottom=[100, 104, 106, 111],
+           color=OKABE[0])
+    ax.set_ylim(98, 114)
+    try:
+        ok, detail = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert ok is True, detail
+
+
+@pytest.mark.parametrize("floating_first", [True, False])
+def test_floating_bars_do_not_excuse_a_cut_series_beside_them(floating_first):
+    """The panel was judged as one set of bars, so one floating bar cleared
+    every ordinary one."""
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    draw = [lambda: ax.bar([0, 1, 2], [2, 3, 4], bottom=[11, 14, 18]),
+            lambda: ax.bar([4, 5, 6], [20, 22, 25])]
+    for one in draw if floating_first else draw[::-1]:
+        one()
+    try:
+        ax.set_ylim(10, 30)
+        cut, detail = cf.check_form(fig)
+        ax.set_ylim(0, 30)
+        whole, _ = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert cut is False and "truncated y axis" in detail, detail
+    assert whole is True
+
+
+def test_both_bar_directions_on_one_axes_are_read():
+    """The first container's direction stood for the panel."""
+    fig, ax = plt.subplots(figsize=(5, 3.4), constrained_layout=True)
+    ax.barh([12, 15], [3, 2], left=[2, 4], color=OKABE[0])
+    ax.bar([6, 7, 8], [20, 22, 25], color=OKABE[1])
+    ax.set_xlim(1, 10)
+    ax.set_ylim(10, 30)
+    try:
+        ok, detail = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert ok is False and "truncated y axis" in detail, detail
+    assert "truncated x axis" not in detail, detail
+
+
+def test_a_zero_length_legend_bar_does_not_make_a_waterfall_a_bar_chart():
+    fig = _waterfall()
+    fig.axes[0].bar([0], [0], color=OKABE[1], label="decrease")
+    fig.axes[0].set_ylim(98, 112)
+    try:
+        ok, detail = cf.check_form(fig)
+    finally:
+        plt.close(fig)
+    assert ok is True, detail
+
+
 def test_the_detection_guards_are_not_reused_for_the_baseline_question():
     """`_baselined_bars` returns None for a single bar and for a row of equal
     bars, and both answers are right for deciding whether a heap of rectangles
@@ -1951,6 +2121,68 @@ def test_identity_channel_is_satisfied_by_a_legend():
     assert gates(rows)["Identity channel"] is True
 
 
+def _two_named_lines(texts=(), **second):
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.plot([0, 1], [0, 1], color=OKABE[0], label="Baseline")
+    ax.plot([0, 1], [1, 0], color=OKABE[1], label="Tuned (ours)", **second)
+    for i, (text, kw) in enumerate(texts):
+        ax.text(0.5, 0.2 + 0.2 * i, text, **kw)
+    try:
+        return cf.check_identity_channel(fig)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("texts, missing", [
+    ([("n = 12", {})], ["Baseline", "Tuned (ours)"]),
+    ([("Baseline", {})], ["Tuned (ours)"]),
+    ([("Baseline", {}), ("Tuned", {"visible": False})], ["Tuned (ours)"]),
+], ids=["a note", "one of two", "a hidden label"])
+def test_text_that_names_no_series_does_not_satisfy_identity(texts, missing):
+    """Any text in the axes silenced the row."""
+    status, detail = _two_named_lines(texts)
+    assert status == "warn", detail
+    head = detail.split("  [FIX]")[0]
+    for name in ("Baseline", "Tuned (ours)"):
+        assert (repr(name) in head) == (name in missing), detail
+
+
+@pytest.mark.parametrize("texts", [
+    [("Baseline", {}), ("Tuned (ours)", {})],
+    [("baseline, n = 12", {}), ("Tuned", {})],
+    [("ours", {"color": OKABE[1]}), ("theirs", {"color": OKABE[0]})],
+], ids=["exact", "reworded", "by hue"])
+def test_a_direct_label_names_its_series(texts):
+    status, detail = _two_named_lines(texts)
+    assert status is True and "named by a direct label" in detail, detail
+
+
+def test_labels_in_other_words_are_assumed_and_said_to_be():
+    status, detail = _two_named_lines([("before", {}), ("after", {})])
+    assert status is True and "assumed" in detail, detail
+
+
+def test_a_label_on_the_curve_names_the_band_in_its_hue():
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    for i, name in enumerate(("one", "two")):
+        ax.plot([0, 1], [i, i + 1], color=OKABE[i], label=name)
+        ax.fill_between([0, 1], [i - .1, i + .9], [i + .1, i + 1.1],
+                        color=OKABE[i], alpha=0.3, label=f"{name}: 95% CI")
+        ax.text(0.5, i + 0.7, name)
+    status, detail = cf.check_identity_channel(fig)
+    plt.close(fig)
+    assert status is True and "named by a direct label" in detail, detail
+
+
+def test_identity_says_hue_alone_only_when_it_is():
+    status, detail = _two_named_lines()
+    assert status == "warn" and "by hue alone" in detail, detail
+    for second in ({"linestyle": "--"}, {"marker": "o"}):
+        status, detail = _two_named_lines(**second)
+        assert status == "warn" and "hue alone" not in detail, detail
+        assert "more than hue" in detail, detail
+
+
 # --- label attribution ------------------------------------------------------
 
 def _two_lines_with_a_drifting_label(offset):
@@ -2120,6 +2352,18 @@ def test_contour_dash_passes_on_a_signed_field_drawn_solid():
     ok, rows = cf.audit(fig)
     plt.close(fig)
     assert gates(rows)["Contour dash"] is True
+
+
+@pytest.mark.parametrize("styles", ["dashed", [":", "-", "--"]])
+def test_contour_dash_leaves_the_dashes_an_author_chose(styles):
+    """They were reported as "auto-dashed", with a fix that removes them."""
+    import numpy as np
+    X, Y = _grid()
+    fig, ax = plt.subplots(figsize=(6, 4), constrained_layout=True)
+    ax.contour(X, Y, np.sin(X) * np.cos(Y), colors="black", linestyles=styles)
+    status, detail = cf.check_contour_dash(fig)
+    plt.close(fig)
+    assert status is True, detail
 
 
 def test_contour_dash_does_not_fire_without_a_negative_level():
@@ -2646,6 +2890,62 @@ def test_a_bar_marker_gains_the_stroke_across_and_not_along():
     assert (round(w, 6), round(h, 6)) == (2.0, 5.0)
 
 
+def _inked_box_pt(spell, marker, stroke, size=6.0, dpi=1200):
+    """The box of one unsnapped mark's ink, in points, off the render."""
+    import numpy as np
+    fig = plt.figure(figsize=(0.4, 0.4), dpi=dpi)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.axis("off")
+    ax.set(xlim=(-1, 1), ylim=(-1, 1))
+    if spell == "plot":
+        mark, = ax.plot([0], [0], marker=marker, ms=size, mew=stroke,
+                        ls="none", mfc="k", mec="k")
+    else:
+        mark = ax.scatter([0], [0], s=size ** 2, marker=marker, lw=stroke,
+                          color="k")
+    mark.set_snap(False)
+    fig.canvas.draw()
+    ink = np.asarray(fig.canvas.buffer_rgba())[..., 0] < 255
+    if spell == "plot":
+        said = cf.marker_extent_pt(mark, dpi)
+    else:
+        said = tuple(cf._scatter_box_pt(mark, mark.get_paths()[0],
+                                        np.array([size]))[0])
+    plt.close(fig)
+    drawn = [(np.ptp(np.flatnonzero(ink.any(axis=a))) + 1) * 72 / dpi
+             for a in (0, 1)]
+    return said, drawn
+
+
+@pytest.mark.parametrize("stroke", [1.0, 2.0])
+@pytest.mark.parametrize("marker", ["o", "s", "^", "v", "<", ">", "D", "d", "*",
+                                    "p", "h", "8", "P", "X", "+", "x", "|",
+                                    "_", "1", "."])
+@pytest.mark.parametrize("spell", ["plot", "scatter"])
+def test_a_stroked_mark_is_as_large_as_the_render_draws_it(spell, marker,
+                                                           stroke):
+    """One stroke width was added to every shape. At 1pt that was 0.6pt short
+    on `"^"`, whose mitred corners reach further, and 0.9pt over on `"+"`,
+    whose butt caps do not. Any inked pixel counts, so three pixels of slack."""
+    said, drawn = _inked_box_pt(spell, marker, stroke)
+    assert said == pytest.approx(drawn, abs=3 * 72 / 1200)
+
+
+@pytest.mark.parametrize("ratio", [3.8, 4.2])
+def test_a_spike_past_the_miter_limit_is_drawn_as_a_bevel(ratio):
+    """Agg draws a miter up to 4 half-widths long and bevels a longer one.
+    `ratio` is the miter's length in half-widths, set by the spike's angle."""
+    import numpy as np
+    from matplotlib.markers import MarkerStyle
+    from matplotlib.path import Path
+    half_angle = np.arcsin(1 / ratio)
+    x = np.tan(half_angle)
+    spike = Path([(-x, -0.5), (0, 0.5), (x, -0.5), (-x, -0.5)], closed=True)
+    said, drawn = _inked_box_pt(
+        "plot", MarkerStyle(spike, joinstyle="miter"), 1.0)
+    assert said == pytest.approx(drawn, abs=3 * 72 / 1200)
+
+
 def test_an_edge_that_is_not_drawn_widens_nothing():
     """`figure.mplstyle` ships `lines.markeredgewidth: 0.0`, and a width of
     zero or a transparent edge colour is the artist declining to stroke."""
@@ -2823,6 +3123,49 @@ def test_legend_text_ids_handles_figure_level_legend():
     ids = cf._legend_text_ids(fig)
     plt.close(fig)
     assert len(ids) >= 2, "figure-level legend should have 2+ entries"
+
+
+def _panel_with_a_kept_legend(second=True):
+    """Two labelled curves keyed by a legend that `ax.get_legend()` does not
+    return: a later legend replaced it, or it was only ever added as an artist.
+    """
+    from matplotlib.legend import Legend
+    fig, ax = plt.subplots(figsize=(4, 3))
+    lines = [ax.plot([0, 1], [y, y], label=name, color=color)[0]
+             for y, name, color in ((0.1, "one", "#56B4E9"),
+                                    (0.2, "two", "#0072B2"))]
+    ax.set_ylim(0, 1)
+    kept = Legend(ax, lines, ["one", "two"], loc="upper left")
+    ax.add_artist(kept)
+    if second:
+        ax.legend(handles=[plt.Line2D([], [], color="0.4", label="mass")],
+                  loc="upper right")
+    return fig, ax, kept
+
+
+def test_a_legend_kept_beside_a_second_one_is_not_read_as_direct_labels():
+    """`ax.add_artist(ax.legend(...))` is matplotlib's way to draw two legends.
+    The first one's entries failed the row as labels far from their curves."""
+    fig, _ax, kept = _panel_with_a_kept_legend()
+    r, _canvas = cf._renderer(fig)
+    status, detail = cf.check_label_attribution(fig, r)
+    ids = cf._legend_text_ids(fig)
+    plt.close(fig)
+    assert status is True, detail
+    assert {id(t) for t in kept.get_texts()} <= ids and len(ids) == 3
+
+
+def test_a_legend_only_added_as_an_artist_is_a_legend_to_every_reader():
+    fig, ax, _kept = _panel_with_a_kept_legend(second=False)
+    assert ax.get_legend() is None
+    _status, identity = cf.check_identity_channel(fig)
+    artists = cf._data_artists_by_axes(fig)
+    all_pairs = cf._axes_all_pairs(ax, artists[ax])
+    faint = cf._faint_unnamed(fig, artists)
+    plt.close(fig)
+    assert "legend present" in identity
+    assert all_pairs
+    assert any("#56b4e9" in item.lower() for item in faint), faint
 
 
 def test_legend_text_ids_empty_when_no_legend():
@@ -3919,6 +4262,32 @@ def test_venue_cannot_be_passed_positionally():
         cf.audit(fig, None, 1.0, "neurips")
     assert gates(cf.audit(fig, venue="neurips")[1])["Type size"] is False
     plt.close(fig)
+
+
+@pytest.mark.parametrize("kw, says", [
+    ({"scale": float("nan")}, "scale must be"),
+    ({"scale": float("inf")}, "scale must be"),
+    ({"scale": 0}, "scale must be"),
+    ({"scale": -1.0}, "scale must be"),
+    ({"placed_frac": 48, "venue": "neurips"}, "Write 48% as 0.48"),
+    ({"placed_frac": 0, "venue": "neurips"}, "placed_frac must be"),
+    ({"placed_frac": float("nan"), "venue": "neurips"}, "placed_frac must be"),
+])
+def test_a_scale_no_figure_can_have_is_the_callers_error(kw, says):
+    """NaN passed Type size with "smallest nanpt", and 48 for 0.48 passed it at
+    530pt. Raised from inside a gate it would read as a defect in the checker."""
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.plot([0, 1], [0, 1])
+    try:
+        for call in (cf.audit, cf.audit_json, cf.report):
+            with pytest.raises(ValueError, match=says):
+                call(fig, **kw)
+        if "scale" not in kw:
+            with pytest.raises(ValueError, match=says):
+                cf.page_scale(fig, **kw)
+        assert cf.audit(fig, placed_frac=1.0, venue="neurips")
+    finally:
+        plt.close(fig)
 
 
 def test_scale_and_placed_frac_stay_positional():
@@ -6388,7 +6757,7 @@ def test_a_second_channel_carries_a_pair_under_the_cvd_target():
     A pair that carries it - distinct dash and distinct marker - has done what
     the row's [FIX] asks, and failing it anyway contradicts the row."""
     ok = _series_color(_two_lines(CVD_PAIR, [("-", "o"), ("--", "s")]))
-    assert ok is True
+    assert ok is not False
 
 
 def test_the_same_pair_without_a_second_channel_still_fails():
@@ -6476,6 +6845,74 @@ def test_banking_still_warns_on_a_panel_flat_throughout():
     assert status == "warn" and "taller" in detail, detail
 
 
+def test_banking_reads_an_unplaceable_log_value_as_a_gap():
+    """matplotlib clips it to a far-off number. The panel was "368x wider"."""
+    import numpy as np
+    x = np.linspace(0.0, 1.0, 40)
+    y = np.exp(3 * np.sin(6 * x))
+    factors = []
+    for hole in (0.0, -1.0, np.nan):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        z = y.copy()
+        z[[10, 25]] = hole
+        ax.plot(x, z)
+        ax.set_yscale("log")
+        ax.set_ylim(0.01, 100)
+        fig.canvas.draw()
+        factors.append(cf._banking_factor(ax))
+        plt.close(fig)
+    assert factors == pytest.approx([factors[-1]] * 3)
+    assert 0.1 < factors[-1] < 10
+
+
+def test_banking_keeps_a_line_with_a_repeated_x():
+    """One repeated value turned the row into "nothing to check". A vertical
+    rule has no run at all and stays out."""
+    import numpy as np
+    x = np.linspace(0.0, 1.0, 40)
+    found = []
+    for xs in (x, np.where(x == x[20], x[19], x), np.zeros(40)):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        ax.plot(xs, x ** 2)
+        fig.canvas.draw()
+        found.append(cf._banking_factor(ax))
+        plt.close(fig)
+    assert found[1] == pytest.approx(found[0], rel=0.05)
+    assert found[2] is None
+
+
+def test_overplotting_ignores_a_hidden_scatter():
+    import numpy as np
+    verdicts = []
+    for visible in (True, False):
+        fig, ax = plt.subplots(figsize=(3, 3))
+        pts = np.random.default_rng(0).normal(size=(2, 600))
+        ax.scatter(*pts, s=80, visible=visible)
+        cf._renderer(fig)
+        verdicts.append(cf.check_overplotting(fig)[0])
+        plt.close(fig)
+    assert verdicts == ["warn", True]
+
+
+def test_the_pie_and_3d_cases_name_a_fix():
+    fig = plt.figure(figsize=(6, 3))
+    pie, solid = fig.add_subplot(121), fig.add_subplot(122, projection="3d")
+    pie.pie([1, 2, 3])
+    solid.plot([0, 1], [0, 1], [0, 1])
+    status, detail = cf.check_form(fig)
+    plt.close(fig)
+    assert status is False and detail.count("  [FIX] ") == 2, detail
+
+
+def test_the_placed_fraction_warning_names_a_fix():
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.set_xlabel("Label", fontsize=12)
+    r, _ = cf._renderer(fig)
+    status, detail = cf.check_type_size(fig, r, scale=1.0, placed_frac=0.3)
+    plt.close(fig)
+    assert status == "warn" and "  [FIX] author at the width" in detail, detail
+
+
 def test_banking_drops_a_constant_reference_line():
     """The control. A line with no rise is Heer & Agrawala's slopeless line,
     which the aspect cannot bank, so a horizontal reference line beside a
@@ -6486,6 +6923,64 @@ def test_banking_drops_a_constant_reference_line():
     ax.plot(x, x)
     ax.plot(x, 0 * x + 0.5)
     status, detail = cf.check_banking(fig)
+    plt.close(fig)
+    assert status is True, detail
+
+
+def _borrowed_scale(second, prepare=lambda ax: None, column=False):
+    fig, (a, b) = plt.subplots(*((2, 1) if column else (1, 2)), figsize=(6, 4),
+                               constrained_layout=True)
+    for ax, lim in ((b, (0, 1)), (a, second)) if column else ((a, (0, 1)), (b, second)):
+        ax.plot([0, 1], [0.2, 0.8])
+        (ax.set_xlim if column else ax.set_ylim)(*lim)
+        (ax.set_ylabel if column else ax.set_xlabel)(f"own {lim}")
+    hides = a if column else b
+    hides.tick_params(**{"labelbottom" if column else "labelleft": False})
+    prepare(hides)
+    r, _ = cf._renderer(fig)
+    try:
+        return cf.check_redundancy(fig, r)
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize("column", [False, True])
+def test_hidden_tick_labels_have_to_match_the_neighbours_scale(column):
+    """A panel with no numbers is read on the numbers beside it."""
+    status, detail = _borrowed_scale((0, 2), column=column)
+    axis = "x" if column else "y"
+    assert status is False and f"hides its {axis} tick labels" in detail, detail
+    assert "one set of limits" in detail, detail
+    assert _borrowed_scale((0, 1), column=column)[0] is True
+    assert _borrowed_scale((0, 1.005), column=column)[0] is True
+
+
+@pytest.mark.parametrize("prepare", [
+    lambda ax: ax.set_yticks([]),
+    lambda ax: ax.tick_params(left=False),
+    lambda ax: ax.set_ylabel("Density (a.u.)"),
+    lambda ax: ax.tick_params(labelright=True),
+    lambda ax: ax.set_axis_off(),
+], ids=["no ticks", "no marks", "own title", "labels at right", "axis off"])
+def test_a_panel_that_borrows_no_scale_is_left_alone(prepare):
+    status, detail = _borrowed_scale((0, 2), prepare)
+    assert status is True, detail
+
+
+@pytest.mark.parametrize("own_axes", [False, True])
+def test_a_colorbar_does_not_lend_its_scale(own_axes):
+    """Drawn into the caller's axes it has no `<colorbar>` label. Read as a
+    panel, it failed three of matplotlib's `axes_grid1` examples."""
+    fig, (ax, cax) = plt.subplots(1, 2, figsize=(5, 3), constrained_layout=True)
+    im = ax.imshow([[0, 50], [70, 100]], aspect="auto")
+    ax.tick_params(labelleft=False)
+    if own_axes:
+        fig.colorbar(im, cax=cax)
+    else:
+        cax.remove()
+        fig.colorbar(im)
+    r, _ = cf._renderer(fig)
+    status, detail = cf.check_redundancy(fig, r)
     plt.close(fig)
     assert status is True, detail
 
@@ -6910,7 +7405,7 @@ def test_custom_dash_patterns_are_compared_as_drawn(dashes, carried):
     """`get_linestyle()` reports every dash tuple as '--', so two visibly
     different dashes read as one channel."""
     ok = _series_color(_two_lines(CVD_PAIR, [(d, None) for d in dashes]))
-    assert ok is carried
+    assert (ok is not False) is carried
 
 
 def _bank(draw):
@@ -7091,7 +7586,7 @@ def test_a_dash_carries_two_lines_that_each_have_a_plain_band():
             ax.fill_between(x, x + off - 0.05, x + off + 0.05, color=c,
                             alpha=0.2)
         ax.legend()
-        verdicts[second] = _series_color(fig)
+        verdicts[second] = _series_color(fig) is not False
     assert verdicts == {"--": True, "-": False}, verdicts
 
 
@@ -7251,6 +7746,68 @@ def test_casing_given_as_an_array_is_read_as_casing():
     status, detail = _row(fig, "Text readability")
     assert "gate raised" not in detail, detail
     assert status is True, detail
+
+
+@pytest.mark.parametrize("width, passes", [(0, False), (0.3, False), (2, True)])
+def test_casing_too_thin_to_print_is_not_read_as_a_ground(width, passes):
+    """A zero-width stroke draws nothing, and passed the label anyway."""
+    import numpy as np
+    from matplotlib import patheffects as pe
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.imshow(np.zeros((4, 4)), cmap="gray", vmin=0, vmax=1,
+              extent=(0, 1, 0, 1), aspect="auto")
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, "Cased label", fontsize=12, color="#333333", ha="center",
+            path_effects=[pe.withStroke(linewidth=width, foreground="white")])
+    status, detail = _row(fig, "Text readability")
+    assert status is passes, detail
+
+
+def test_a_stroke_with_no_width_draws_at_one_point():
+    from matplotlib import patheffects as pe
+    fig, ax = plt.subplots()
+    t = ax.text(0.5, 0.5, "a", path_effects=[pe.withStroke(foreground="white")])
+    plt.close(fig)
+    assert cf._halo(t) == ("white", 1.0)
+
+
+def test_a_failing_contrast_does_not_print_as_its_limit():
+    fig, ax = plt.subplots(figsize=(4, 3), facecolor="white")
+    ax.set_axis_off()
+    ax.text(0.5, 0.5, "Near miss", fontsize=12, color="#777777", ha="center")
+    status, detail = _row(fig, "Text readability")
+    assert status is False and "at 4.4:1" in detail, detail
+
+
+@pytest.mark.parametrize("scale", [1.0, 0.74, 0.5])
+def test_the_type_floor_names_a_size_that_clears_it(scale):
+    """"Cut words" was the whole fix, and no number of words moves a size."""
+    import re
+    def row(size):
+        fig, ax = plt.subplots(figsize=(4, 3))
+        ax.set_axis_off()
+        ax.text(0.5, 0.5, "Label", fontsize=size)
+        r, _ = cf._renderer(fig)
+        try:
+            return cf.check_type_size(fig, r, scale=scale)
+        finally:
+            plt.close(fig)
+    status, detail = row(4.0)
+    assert status is False, detail
+    advised = float(re.search(r"set text at ([\d.]+)pt or more", detail)[1])
+    assert row(advised)[0] is not False
+    assert row(advised - 0.2)[0] is False
+
+
+def test_float_noise_at_zero_is_not_a_cut_baseline():
+    fig, ax = plt.subplots()
+    ax.bar([0, 1, 2], [1, 2, 3])
+    verdicts = []
+    for low in (0.1 + 0.2 - 0.3, 0.01):
+        ax.set_ylim(low, 4)
+        verdicts.append(cf.check_form(fig)[0])
+    plt.close(fig)
+    assert verdicts == [True, False]
 
 
 def test_a_text_alpha_fades_its_casing_too():
@@ -8175,6 +8732,23 @@ def test_contrast_stack_reads_every_spelling_of_graded_fills_alike():
     assert next(iter(verdicts))[0] is True, verdicts
 
 
+@pytest.mark.parametrize("bands", [(0.2, 0.4), (0.2, 0.3, 0.4)])
+def test_two_interval_bands_are_one_level_as_three_are(bands):
+    """A median line, a shaded span and two bands failed at four levels.
+    Adding a third band made the figure pass."""
+    import numpy as np
+    x = np.linspace(0, 1, 20)
+    fig, ax = plt.subplots()
+    ax.plot(x, x, color="#0072B2")
+    ax.axvspan(0.6, 0.8, color="#777570", alpha=0.15)
+    for k, a in enumerate(bands):
+        ax.fill_between(x, x - 0.3 + 0.1 * k, x + 0.3 - 0.1 * k,
+                        color="#0072B2", alpha=a, linewidth=0)
+    status, detail = cf.check_contrast_stack(fig)
+    plt.close(fig)
+    assert status is True, detail
+
+
 def test_contrast_stack_keeps_a_line_at_a_graded_bar_alpha():
     """A graded run was dropped by value, so a line at 0.4 beside bars at
     0.2, 0.4 and 0.6 lost its level: four levels read as three."""
@@ -8202,8 +8776,8 @@ def test_the_fonts_fix_names_the_action_and_the_reason_follows():
     plt.close(fig)
     detail = next(d for n, _, d in rows if n == "Fonts")
     fix = detail.split("  [FIX] ", 1)[1].split("  [WHY] ")[0]
-    assert "42" in fix and "eXpress" not in fix, detail
-    assert "eXpress" in detail.split("  [WHY] ", 1)[1], detail
+    assert "42" in fix and "venues" not in fix, detail
+    assert "venues" in detail.split("  [WHY] ", 1)[1], detail
 
 
 @pytest.mark.parametrize("text", [None, "Validation loss"])
@@ -8214,6 +8788,105 @@ def test_both_alt_text_warnings_name_a_fix_in_plain_words(clean, text):
     detail = next(d for n, _, d in rows if n == "Alt text")
     assert "  [FIX] " in detail, detail
     assert "discharged" not in detail and "—" not in detail, detail
+
+
+def _two_labelled(hues, legend=True, texts=(), draw="plot", **kw):
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    for i, h in enumerate(hues):
+        if draw == "plot":
+            ax.plot([0, 1], [i, i + 1], color=h, label=f"run {i}", **kw)
+        else:
+            ax.bar([i], [i + 1], color=h, label=f"run {i}", **kw)
+    if legend:
+        ax.legend()
+    for i, s in enumerate(texts):
+        ax.text(0.1, i + 0.5, s)
+    status, detail = cf.check_series_color(fig)
+    plt.close(fig)
+    return status, detail
+
+
+def test_a_faint_series_named_only_by_a_legend_warns():
+    """`check_palette` warned on these two hues and `audit` passed them."""
+    status, detail = _two_labelled(["#E69F00", "#56B4E9"])
+    assert status == "warn" and "'run 0' in #e69f00 at 2.2:1" in detail, detail
+    status, detail = _two_labelled(["#E69F00", "#0072B2"])
+    assert status == "warn" and "run 1" not in detail, detail
+
+
+@pytest.mark.parametrize("hues, kw", [
+    (["#0072B2", "#D55E00"], {}),
+    (["#E69F00", "#56B4E9"], {"texts": ("run 0", "run 1")}),
+    (["#E69F00", "#56B4E9"], {"legend": False}),
+    (["#E69F00", "#56B4E9"], {"draw": "bar", "edgecolor": "black", "linewidth": 1}),
+], ids=["dark hues", "direct labels", "no legend", "outlined bars"])
+def test_the_faint_series_warning_stays_off(hues, kw):
+    """With no legend, `Identity channel` is the row that speaks."""
+    status, detail = _two_labelled(hues, **kw)
+    assert status is True, detail
+
+
+@pytest.mark.parametrize("grey", ["#777570", "#777571", "gray", "#3a3a3a", "#c3c2b7"])
+def test_an_unlabelled_neutral_line_is_furniture_in_any_grey(grey):
+    """`#777570` passed and `#777571` failed, 7.8 dE from the green."""
+    def row(label=None, color=grey):
+        fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+        ax.plot([0, 1], [0, 1], color="#0072B2", label="a")
+        ax.plot([0, 1], [1, 0], color="#009E73", label="b")
+        ax.axhline(0.5, color=color, label=label)
+        ax.legend()
+        hues = {h for h, _ in cf._data_colors(fig)}
+        status, detail = cf.check_series_color(fig)
+        plt.close(fig)
+        return status, detail, hues
+    status, detail, hues = row()
+    assert status is True and hues == {"#0072b2", "#009e73"}, detail
+    # The controls: a label makes it a series, and a hue is never neutral.
+    if grey == "#777571":
+        assert "#777571" in row(label="control")[2]
+        assert "#7a7090" in row(color="#7a7090")[2]
+
+
+def _rounded(h):
+    return tuple(round(c, 2) for c in matplotlib.colors.to_rgb(h))
+
+
+@pytest.mark.parametrize("hue", ["#E69F00", "#56B4E9", "#009E73", "#0072B2",
+                                 "#D55E00", "#CC79A7"])
+def test_one_hue_in_two_spellings_is_one_series(hue):
+    """A line in a hex and its band in rounded RGB failed for five of six."""
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    ax.plot([0, 1], [0, 1], color=hue, label="mean")
+    ax.fill_between([0, 1], [-0.1, 0.9], [0.1, 1.1], color=_rounded(hue),
+                    alpha=0.2)
+    ax.scatter([0, 1], [0, 1], color=_rounded(hue), label="mean")
+    color = cf.check_series_color(fig)
+    named = cf.check_identity_channel(fig)
+    plt.close(fig)
+    assert color[0] is True and "up to 1 data hue" in color[1], color
+    assert named[0] is True, named
+
+
+@pytest.mark.parametrize("step, labels, ok", [
+    (2, (None, None), True),
+    (3, (None, None), False),
+    (2, ("a", "a"), True),
+    (2, ("a", "b"), False),
+], ids=["within", "past", "same label", "two labels"])
+def test_two_labels_in_nearly_one_hue_still_fail(step, labels, ok):
+    fig, ax = plt.subplots(figsize=(4, 3), constrained_layout=True)
+    for i, label in enumerate(labels):
+        ax.plot([0, 1], [i, 1 - i], label=label,
+                color=(0, (114 + i * step) / 255, 178 / 255))
+    status, detail = cf.check_series_color(fig)
+    plt.close(fig)
+    assert (status is not False) is ok, detail
+
+
+def test_every_ink_token_is_neutral_by_the_spread_rule():
+    spreads = [max(c) - min(c) for c in
+               (bytes.fromhex(h[1:]) for h in cf.INK_TOKENS)]
+    assert max(spreads) == cf.NEUTRAL_SPREAD_MAX
 
 
 def test_series_color_names_the_panel_and_says_a_shared_finding_once():

@@ -50,6 +50,7 @@ import functools
 import importlib
 import itertools
 import math
+import re
 import sys
 import warnings
 from collections import Counter
@@ -81,7 +82,8 @@ __all__ = [
     "MEASURE_DPI", "METRIC_RC_KEYS", "DRAW_RC_ATTR", "MARK_RATIO_MAX",
     "ALPHA_RAMP_MIN_STEPS", "MARK_ORNAMENT_GAP", "ALPHA_LEVELS_MAX",
     "OPAQUE_ALPHA_MIN", "INK_DELTA_MIN", "OVERPLOT_THRESHOLD",
-    "MAX_SERIES_HUES", "SERIES_CONTACT_PX", "INK_TOKENS", "FRAME_TOL", "LABEL_MARGIN",
+    "MAX_SERIES_HUES", "SERIES_CONTACT_PX", "INK_TOKENS", "NEUTRAL_SPREAD_MAX",
+    "HUE_SPELLING_TOL", "FRAME_TOL", "LABEL_MARGIN",
     "MARK_RIDE_TOL_PX", "MARK_RIDE_FRAC_MIN", "SERIES_ENCLOSED_FRAC",
     "TEXT_CLUTTER_MAX", "TEXT_BLEND_TOL", "TEXT_EDGE_WINDOW", "TEXT_EDGE_TOL",
     "TEXT_BACKDROP_MIN_SHARE", "TEXT_FOOTPRINT_MIN_PX", "TEXT_CONTRAST_MIN",
@@ -90,7 +92,7 @@ __all__ = [
     "BOLD_WEIGHT_MIN", "TYPE_FLOOR_PT", "XHEIGHT_FLOOR_PT", "TYPE_CEILING_PT", "MATH_SCRIPT_FLOOR_PT",
     "PLACED_FRAC_WARN", "LINE_FLOOR_PT", "FURNITURE_FLOOR_PT",
     "BANKING_SLOPE_MAX", "BANKING_MIN_POINTS",
-    "SHARE_SPAN_RATIO_MAX",
+    "SHARE_SPAN_RATIO_MAX", "SCALE_MATCH_TOL",
     "STYLE_SHEET", "STYLE_FOREIGN_DRIFT_FRAC", "STYLE_FOREIGN_KEYS_MIN", "CONTENT_WIDTH_PT", "VENUE_WIDTH_PT", "VENUE_TYPE_CEILING_PT",
     "VENUE_PANEL_LABEL_PT",
     "content_width_pt", "type_ceiling_pt", "x_height_fraction",
@@ -240,10 +242,10 @@ DRAW_RC_ATTR = "_figure_gate_metric_rc"
 MARK_RATIO_MAX = 5.0        # area ratio of largest to smallest data mark
 # Distinct non-opaque alphas on artists of one colour, at or above which the run
 # reads as a graded family drawn once rather than as that many separate
-# decisions. Three, for the same reason `RAMP_MIN_STEPS` is three: two values
-# are a pair and fit inside `ALPHA_LEVELS_MAX` regardless, so collapsing them
-# would change an answer that was never wrong.
-ALPHA_RAMP_MIN_STEPS = 3
+# decisions. Two: a 50% and a 95% interval are one encoding, as three bands are.
+# At three, a median line, a shaded span and two bands failed at four levels,
+# and adding a third band made the figure pass.
+ALPHA_RAMP_MIN_STEPS = 2
 # The largest mark reads as an ornament rather than as the top of a graded run
 # when it exceeds the *next* largest by this factor. It picks the remedy, not
 # the verdict: a graded run is a size encoding, and clipping it is the wrong
@@ -273,9 +275,9 @@ INK_DELTA_MIN = 24
 # Touching, not centre-inside-mark: see `check_overplotting`.
 OVERPLOT_THRESHOLD = 0.5
 
-# The theme has six categorical slots and the guide's claim is that there is no
-# seventh: a generated hue is indistinguishable from an existing slot under
-# simulated color blindness.
+# The theme has six categorical slots: Okabe-Ito publishes eight, black is the
+# ink, and yellow vanishes on white as a line. A chosen limit, not a measured
+# one: `#90183c` clears both separation floors against all six.
 MAX_SERIES_HUES = 6
 
 # Slack, in display pixels, beyond the two strokes' half-widths at which two
@@ -313,6 +315,16 @@ def _advisory_gates() -> frozenset[str]:
 INK_TOKENS = {"#000000", "#52514e", "#777570",     # ink primary/secondary/muted
               "#898781",                           # muted, pre-4.5:1 spelling
               "#e1e0d9", "#c3c2b7", "#ffffff"}     # grid, axis, surface
+
+# An unlabelled line is furniture when its red, green and blue are within this
+# many 8-bit steps of each other, whichever grey it is. 12 is the widest spread
+# among `INK_TOKENS`, at `#c3c2b7`, so every token qualifies.
+NEUTRAL_SPREAD_MAX = 12
+
+# Two colours this close on every 8-bit channel are one hue written two ways. A
+# hex and its RGB rounded to two decimals differ by at most 0.005 * 255 = 1.3
+# before rounding to whole steps, so by at most 2 after.
+HUE_SPELLING_TOL = 2
 
 # Two axes are the same frame when their bounds agree this closely. An inset or
 # a colorbar never does; `twinx`/`twiny` always does.
@@ -436,20 +448,20 @@ _CONFIG_VENUE: str | None = None
 # typeset for a century.
 #
 # 5.0 is where two independent sources agree the floor actually is. LaTeX's own
-# table in `fontmath.ltx` maps every body size to a script and a scriptscript
-# size, and across the whole table, 5pt to 25pt, it never sets math type below
-# 5pt. Nature publishes the same number as its minimum for any text in a figure.
-# A first-level script at a 10pt base lands at 7.0pt, which is Nature's stated
-# *maximum* and entirely publishable; the deep nesting that produced 3.77pt is
-# not.
+# table in `fontmath.ltx` maps each body size it lists, 5pt to 25pt, to a
+# script and a scriptscript size, none below 5pt; an unlisted size takes 0.7
+# and 0.5 of the base. Nature publishes the same number as its minimum for any
+# text in a figure. A first-level script at a 10pt base lands at 7.0pt, which
+# is Nature's stated *maximum* and entirely publishable; the deep nesting that
+# produced 3.77pt is not.
 #
 # The divergence being caught is matplotlib's alone. LaTeX has exactly three
 # math sizes and `\scriptscriptstyle` is the default for every level below the
 # first, so nesting deeper than two reuses it and the type stops shrinking.
-# matplotlib keeps multiplying by 0.7 for `NUM_SIZE_LEVELS = 6` levels, down to
-# 0.118 of the base. That is why `usetex` figures are exempt: real LaTeX clamps,
-# so there is nothing to catch. Verified 2026-09-07; the quotes are in
-# `EXTERNAL_CLAIMS` in tests/test_prose_claims.py.
+# matplotlib keeps multiplying by 0.7 for `NUM_SIZE_LEVELS = 6` sizes, down to
+# 0.168 of the base. That is why `usetex` figures are exempt: real LaTeX clamps
+# the nesting, though at 7.5pt its scriptscript is 3.7pt. Verified 2026-09-07;
+# the quotes are in `EXTERNAL_CLAIMS` in tests/test_prose_claims.py.
 MATH_SCRIPT_FLOOR_PT = 5.0
 # Fraction of the content width below which `check_type_size` warns even when
 # every string clears the floor: a figure authored full width and placed in a
@@ -487,12 +499,11 @@ FURNITURE_FLOOR_PT = 0.5
 # How far a line panel's aspect may sit from banked before it is reported.
 # Banked is Talbot, Gerth & Hanrahan's (2011): the aspect that minimises the
 # arc length of the plotted strokes at constant area, which puts a single
-# straight line at 45 degrees, where Cleveland found slope discrimination most
-# accurate. This is the factor either side of that aspect at which the gate
-# says so, and it is one number rather than two because ten times too tall and
-# ten times too wide are the same misjudgement rotated. For one straight line
-# the factor is the reciprocal of its page slope, so 10 is a line at 84 degrees
-# or at 6.
+# straight line at 45 degrees, Cleveland's target. This is the factor either
+# side of that aspect at which the gate says so, and it is one number rather
+# than two because ten times too tall and ten times too wide are the same
+# misjudgement rotated. For one straight line the factor is the reciprocal of
+# its page slope, so 10 is a line at 84 degrees or at 6.
 #
 # Deliberately loose. Set when the gate read Cleveland's median slope instead:
 # the 14 series in `examples/` it read then spanned 0.19 to 2.95, so [0.25, 4]
@@ -511,6 +522,10 @@ BANKING_MIN_POINTS = 8
 # it; 2.0 within that range is a judgement. At 2.0, 3 of 900 seeded
 # same-process small multiples join no pair, and none at 2.5.
 SHARE_SPAN_RATIO_MAX = 2.0
+# A panel that hides its tick labels is on its neighbour's scale when each limit
+# agrees within this fraction of the span: about a pixel in a 1.5in panel at 72
+# dpi. Wider than float noise, and under the 5% margin autoscaling adds.
+SCALE_MATCH_TOL = 0.01
 
 # SET THIS PER PROJECT if your sheet is not beside this file: the path to the
 # `figure.mplstyle` that `check_style_sheet` compares the live rcParams
@@ -578,7 +593,7 @@ VENUE_WIDTH_PT = {
     "nature": 518.74,              # double column, 183mm
     "nature-column": 252.28,       # single column, 89mm
     "article-letter": 345.0,       # \textwidth, article 10pt letterpaper
-    "article-a4": 418.25,          # \textwidth, article 10pt a4paper
+    "article-a4": 345.0,           # \textwidth, article 10pt a4paper, no geometry
     # TL2026, measured. amsart, siam and llncs are one-column classes, so their
     # \columnwidth is the same number and is not listed twice.
     "amsart": 360.0,               # \textwidth, amsart 2020/05/29 v2.20.6
@@ -709,6 +724,23 @@ def _x_height_fraction_of(t: Any) -> float | None:
     return min(measured) if measured else None
 
 
+def _positive(name: str, value: float) -> float:
+    """`value`, or ValueError where no figure can be placed at it. NaN compares
+    False with every floor, so a gate given one passed whatever it measured."""
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError(f"{name} must be a finite number above 0, not {value!r}")
+    return value
+
+
+def _check_placed_frac(placed_frac: float) -> None:
+    """ValueError unless `placed_frac` is in (0, 1]."""
+    if _positive("placed_frac", placed_frac) > 1:
+        raise ValueError(
+            f"placed_frac is a fraction of the content width, not {placed_frac!r}. "
+            "Write 48% as 0.48. For a figure wider than the column, name the "
+            "wider venue= or pass scale=.")
+
+
 def page_scale(fig: Figure, placed_frac: float = 1.0,
                venue: str | None = None) -> float:
     """Scale from the authored figure to the one placed on the page.
@@ -735,8 +767,10 @@ def page_scale(fig: Figure, placed_frac: float = 1.0,
         authored.
 
     Raises:
-        ValueError: `placed_frac` is not 1.0 and no content width is set.
+        ValueError: `placed_frac` is not 1.0 and no content width is set, or
+            is not in (0, 1], or the content width is not a positive number.
     """
+    _check_placed_frac(placed_frac)
     width = content_width_pt(venue)
     if width is None:
         if placed_frac != 1.0:
@@ -748,7 +782,8 @@ def page_scale(fig: Figure, placed_frac: float = 1.0,
                 "venue=, set CONTENT_WIDTH_PT, or author at the placed width "
                 "and drop placed_frac.")
         return 1.0
-    return width * placed_frac / (fig.get_size_inches()[0] * 72)
+    return (_positive("the content width", width) * placed_frac
+            / (fig.get_size_inches()[0] * 72))
 
 
 # --- configuration -----------------------------------------------------------
@@ -1316,6 +1351,21 @@ def _all_figures(fig: Figure) -> list[Any]:
     return figures
 
 
+def _legends(owner: Any) -> list[Any]:
+    """The legends drawn directly by one figure, subfigure or axes.
+
+    Read off the children: `ax.get_legend()` returns the last one made, and a
+    panel keeps an earlier one with `ax.add_artist(ax.legend(...))`."""
+    from matplotlib.legend import Legend
+    return [c for c in owner.get_children() if isinstance(c, Legend)]
+
+
+def _all_legends(fig: Figure) -> list[Any]:
+    """Every legend on the figure, whichever artist it hangs from."""
+    return [lg for owner in (*_all_figures(fig), *_all_axes(fig))
+            for lg in _legends(owner)]
+
+
 def _all_axes(fig: Figure) -> list[Any]:
     """Every axes on the figure, including child axes.
 
@@ -1585,7 +1635,9 @@ def _halo(t: Any) -> tuple[Any, float]:
                 continue
             fg = gc.get("foreground")
             if fg is not None:
-                return fg, float(gc.get("linewidth", 0.0) or 0.0)
+                # A stroke that names no width draws at the graphics
+                # context's own, 1pt.
+                return fg, float(gc.get("linewidth", 1.0) or 0.0)
     return None, 0.0
 
 
@@ -1949,10 +2001,12 @@ def check_text_readability(fig: Figure, r: Any, canvas: Any = None,
 
         rgba = to_rgba(t.get_color(), t.get_alpha())
         fg, alpha = np.array(rgba[:3]) * 255.0, float(rgba[3])
-        halo_color, _ = _halo(t)
+        halo_color, halo_pt = _halo(t)
         # The foreground may be any colour spec, an array included, so the
-        # test is for presence and not truthiness.
-        cased = halo_color is not None
+        # test is for presence and not truthiness. A stroke under the width a
+        # gridline needs to print is not on the page to read against.
+        cased = (halo_color is not None
+                 and not _below_floor(halo_pt * scale, FURNITURE_FLOOR_PT))
         name = str(t.get_text())[:22]
 
         frac = _foreign_ink(block, furniture, TEXT_BLEND_TOL, mask)
@@ -1979,7 +2033,8 @@ def check_text_readability(fig: Figure, r: Any, canvas: Any = None,
             _, ratio = _worst_backdrop(block, fg, TEXT_BACKDROP_MIN_SHARE,
                                        mask, alpha)
         if ratio < floor:
-            faint.append(f"{name!r} at {ratio:.1f}:1 on its backdrop "
+            # Floored, so 4.48 cannot print as the 4.5 it misses.
+            faint.append(f"{name!r} at {_round_down(ratio):.1f}:1 on its backdrop "
                          f"(text needs {floor}:1)")
 
     skipped = (f"; {unjudged} polar radial labels not judged (matplotlib "
@@ -2131,15 +2186,11 @@ def check_contrast_stack(fig: Figure) -> tuple[bool | str, str]:
     at `alpha=0.02` reach 1% and `Ink coverage` warns. Alpha alone cannot tell
     those apart and the render can.
 
-    A contrast floor is the wrong tool. Compositing
-    each artist over its panel and requiring WCAG 2.1's 3:1 non-text ratio
-    sounds principled and condemns the project's own palette: Okabe-Ito orange
-    `#E69F00` measures **2.25:1 on white at full opacity** and can never clear
-    the floor at any alpha, and the green needs 0.9. That floor is also one
-    this project deliberately keeps advisory, in `check_palette`, where a
-    sub-3:1 hue is legal and merely obligates a second channel. Borrowing it as
-    a hard gate here would be the same category error as judging a
-    mathtext script against the body type floor.
+    A contrast floor is the wrong tool. Compositing each artist over its panel
+    and requiring WCAG's 3:1 asks whether a mark can be seen, and this row asks
+    whether one mark leads the others. A figure can pass either and fail the
+    other. `check_mark_contrast` asks the first question, under
+    `strict_accessibility`.
     """
     import numpy as np
 
@@ -2312,12 +2363,10 @@ def marker_extent_pt(line: Any, dpi: float,
     "o"  mew 2  +2.08 across  +2.08 down     "|"  mew 2  +2.04 across  +0.16 down
     ```
 
-    One rule covers both: **the stroke widens an axis exactly when the path has
-    extent in the other one.** A disc has extent in both, so both grow. A bar
-    marker is a segment with extent in one, so it grows across the stroke and
-    not along it. That subsumes the older special case, which returned the
-    stroke as a fallback for an axis of zero extent and arrived at the same
-    number by a narrower argument.
+    `_stroke_growth` reads that off the path with the marker's own join and cap.
+    A disc and a square grow by the full stroke on both axes, a bar marker
+    across the stroke only. `"^"` and `"D"` have mitred corners that reach
+    further, and `"*"`, `"x"` and `"+"` grow by less.
 
     Counting it is what makes this agree with the render rather than with
     `scatter_diameter_pt`. The two were once left to under-report together on
@@ -2352,12 +2401,90 @@ def marker_extent_pt(line: Any, dpi: float,
         one_pixel = 72.0 / dpi
         return one_pixel, one_pixel
     style = MarkerStyle(marker)
-    box = style.get_path().transformed(style.get_transform()).get_extents()
-    size = float(line.get_markersize())
+    path = style.get_path().transformed(
+        style.get_transform().scale(float(line.get_markersize())))
+    box = path.get_extents()
     stroke = marker_stroke_pt(line) if stroked else 0.0
-    width, height = box.width * size, box.height * size
-    return (width + (stroke if height else 0.0),
-            height + (stroke if width else 0.0))
+    dx, dy = _stroke_growth(path, stroke, style.get_joinstyle(),
+                            style.get_capstyle())
+    return float(box.width) + dx, float(box.height) + dy
+
+
+def _stroke_growth(path: Any, stroke: float, join: str | None = None,
+                   cap: str | None = None) -> tuple[float, float]:
+    """How much wider and taller a path's box gets once `stroke` is drawn on it.
+
+    `path` and `stroke` share one unit. `join` and `cap` are matplotlib's
+    styles; None is what a `Collection` draws with, round joins and butt caps.
+    A miter longer than Agg's limit of 4 half-widths is drawn as a bevel.
+    """
+    import numpy as np
+    from matplotlib.transforms import Affine2D
+
+    if stroke <= 0.0:
+        return 0.0, 0.0
+    join = getattr(join, "value", join) or "round"
+    cap = getattr(cap, "value", cap) or "butt"
+    half, fine = stroke / 2.0, 100.0       # `to_polygons` flattens for pixels
+    bare, inked = [], []
+    for poly in path.to_polygons(Affine2D().scale(fine), closed_only=False):
+        p = np.asarray(poly, dtype=float) / fine
+        p = p[np.r_[True, np.hypot(*np.diff(p, axis=0).T) > 1e-9]]
+        if len(p) < 2:
+            continue
+        closed = len(p) > 2 and np.allclose(p[0], p[-1])
+        step = np.diff(p, axis=0)
+        along = step / np.hypot(*step.T)[:, None]
+        out = np.c_[-along[:, 1], along[:, 0]] * half
+        bare.append(p)
+        inked += [p[:-1] + out, p[:-1] - out, p[1:] + out, p[1:] - out]
+        corner = p[:-1] if closed else p[1:-1]
+        before = np.roll(along, 1, axis=0) if closed else along[:-1]
+        after = along if closed else along[1:]
+        disc = np.array([[half, 0], [-half, 0], [0, half], [0, -half]])
+        if join == "round":
+            inked += [corner + d for d in disc]
+        elif join == "miter":
+            # The tip lies off the outside of the turn, along the bisector.
+            shared = 1.0 + (before * after).sum(axis=1)
+            sharp = np.sqrt(2.0 / np.maximum(shared, 1e-12)) <= 4.0
+            tip = (before - after)[sharp] * half
+            turn = np.abs(before[:, 0] * after[:, 1]
+                          - before[:, 1] * after[:, 0])[sharp]
+            bent = turn > 1e-9
+            inked.append(corner[sharp][bent] + tip[bent] / turn[bent, None])
+        if not closed and cap == "round":
+            inked += [end + disc for end in (p[0], p[-1])]
+        elif not closed and cap == "projecting":
+            inked += [np.array([p[0] - along[0] * half + s * out[0],
+                                p[-1] + along[-1] * half + s * out[-1]])
+                      for s in (1, -1)]
+    if not bare:
+        return 0.0, 0.0
+    grown = np.ptp(np.vstack(inked), axis=0) - np.ptp(np.vstack(bare), axis=0)
+    return float(grown[0]), float(grown[1])
+
+
+def _scatter_box_pt(coll: Any, path: Any, diameter: np.ndarray) -> np.ndarray:
+    """The width and height in points a scatter draws `path` at, one row per
+    `diameter`, edge stroke included.
+
+    The growth is measured once per 0.1pt of diameter. It depends on the size
+    only where the stroke is wide against the mark, as on a small `"+"`.
+    """
+    import numpy as np
+    from matplotlib.transforms import Affine2D
+
+    if not len(path.vertices):
+        return np.repeat(diameter[:, None], 2, axis=1)
+    stroke = collection_stroke_pt(coll)
+    box = path.get_extents()
+    steps, which = np.unique(np.round(diameter, 1), return_inverse=True)
+    grown = np.array([
+        _stroke_growth(path.transformed(Affine2D().scale(float(d))), stroke,
+                       coll.get_joinstyle(), coll.get_capstyle())
+        for d in steps])
+    return diameter[:, None] * [box.width, box.height] + grown[which.ravel()]
 
 
 def marker_stroke_pt(line: Any) -> float:
@@ -2444,14 +2571,12 @@ def _no_marker(marker: Any) -> bool:
                               and marker.strip().lower() in ("", "none"))
 
 
-def _marker_path_extent(coll: Any, short: bool = False) -> float:
-    """The long side of a scatter's marker path, in units of `sqrt(s)`, or the
-    short side with `short`.
+def _marker_path_extent(coll: Any) -> float:
+    """The long side of a scatter's marker path, in units of `sqrt(s)`.
 
     `scatter` keeps the marker path already through `MarkerStyle.get_transform`,
-    so `"."` carries its half scale here as it does for `plot`. `"o"` is 1.0,
-    and `"|"` is 0.0 on its short side: its width is the stroke. A collection
-    with no single marker path counts as 1.0, as before.
+    so `"."` carries its half scale here as it does for `plot`. `"o"` is 1.0.
+    A collection with no single marker path counts as 1.0, as before.
     """
     from matplotlib.collections import PathCollection
     paths = coll.get_paths() if isinstance(coll, PathCollection) else []
@@ -2460,7 +2585,7 @@ def _marker_path_extent(coll: Any, short: bool = False) -> float:
     box = paths[0].get_extents()
     if not (box.width or box.height):
         return 1.0
-    return float((min if short else max)(box.width, box.height))
+    return float(max(box.width, box.height))
 
 
 @_measured
@@ -2530,7 +2655,9 @@ def check_mark_ratio(fig: Figure) -> tuple[bool | str, str]:
     if worst is None:
         return True, NOTHING_TO_CHECK + "fewer than two mark sizes"
     ratio, lo, hi, gap = worst
-    if ratio <= MARK_RATIO_MAX:
+    # Relative slack: clipping at `5 * min` gives a ratio a few ulp over 5.
+    ok = ratio <= MARK_RATIO_MAX * (1 + 1e-6)
+    if ok:
         fix = ""
     elif gap > MARK_ORNAMENT_GAP:
         fix = f"  [FIX] cap at {MARK_RATIO_MAX}x"
@@ -2538,8 +2665,10 @@ def check_mark_ratio(fig: Figure) -> tuple[bool | str, str]:
         fix = ("  [FIX] the fix is the form, not the sizes - these are graded, "
                "so they are encoding something, and clipping the array flattens "
                "the values it encodes. Carry the quantity by position instead")
-    return (ratio <= MARK_RATIO_MAX,
-            f"largest/smallest mark area {ratio:.1f}x  "
+    # A failing ratio rounds up, so it never prints as the limit it is over.
+    shown = f"{ratio if ok else _round_up(ratio):.1f}"
+    return (ok,
+            f"largest/smallest mark area {shown}x  "
             f"(drawn area {lo:.0f} to {hi:.0f} pt^2)" + fix)
 
 
@@ -2860,6 +2989,8 @@ def check_overplotting(fig: Figure) -> tuple[bool | str, str]:
     bad = []
     for i, ax in enumerate(_all_axes(fig)):
         for j, coll in enumerate(ax.collections):
+            if not coll.get_visible():
+                continue
             try:
                 offsets = coll.get_offsets()
             except Exception:
@@ -2885,8 +3016,12 @@ def check_overplotting(fig: Figure) -> tuple[bool | str, str]:
             if sizes.size != n:
                 sizes = np.resize(sizes, n)
             # The narrower side, as for `plot` markers below.
-            drawn = (_marker_path_extent(coll, short=True)
-                     * scatter_diameter_pt(sizes) + collection_stroke_pt(coll))
+            diameter = np.sqrt(sizes)
+            paths = coll.get_paths()
+            if len(paths) == 1:
+                drawn = _scatter_box_pt(coll, paths[0], diameter).min(axis=1)
+            else:
+                drawn = diameter + collection_stroke_pt(coll)
             radius_px = drawn / 2.0 * dpi / 72.0
 
             frac = _contact_fraction(xy, radius_px, cKDTree)
@@ -2962,8 +3097,67 @@ def _largest_sharable(axes: list[Any], axis: str) -> int:
     return best
 
 
+def _hidden_scales(fig: Figure) -> list[str]:
+    """Panels that hide their tick labels beside a panel on another scale.
+
+    A panel with tick marks and no numbers borrows its neighbour's, so the two
+    have to agree. Neighbours are read off the page: same top and bottom edge
+    for y, same left and right for x. Limits agree within `SCALE_MATCH_TOL`. A
+    colorbar is not a panel, including one drawn into axes of the caller's. A panel that keeps an axis title of its own, or
+    shows no tick marks, is not borrowing and is left alone.
+    """
+    import numpy as np
+
+    panels = [ax for ax in fig.axes
+              if ax.get_visible() and ax.axison and ax.name == "rectilinear"
+              and ax.get_label() != "<colorbar>"
+              and getattr(ax, "_colorbar", None) is None]
+    out = []
+    for axis, across, along in (("y", ("y0", "y1"), ("x0", "x1")),
+                                ("x", ("x0", "x1"), ("y0", "y1"))):
+        read = []
+        for ax in panels:
+            this = getattr(ax, f"{axis}axis")
+            lo, hi = getattr(ax, f"get_{axis}lim")()
+            ticks = [t for t, at in zip(this.get_major_ticks(),
+                                        this.get_majorticklocs())
+                     if min(lo, hi) <= at <= max(lo, hi)]
+            named = this.get_visible() and any(
+                label.get_visible() and label.get_text().strip()
+                for t in ticks for label in (t.label1, t.label2))
+            marked = this.get_visible() and any(
+                line.get_visible() and line.get_markersize() > 0
+                for t in ticks for line in (t.tick1line, t.tick2line))
+            read.append((ax, ax.get_position(), named, marked,
+                         getattr(ax, f"get_{axis}label")().strip(),
+                         getattr(ax, f"get_{axis}scale")(),
+                         this.get_transform().transform(
+                             np.array([lo, hi], dtype=float))))
+        for ax, box, named, marked, title, scale, lims in read:
+            if named or not marked:
+                continue
+            beside = [
+                (other, scale == s and abs(lims - v).max()
+                 <= SCALE_MATCH_TOL * abs(np.ptp(v)))
+                for other, b, n, _, name, s, v in read
+                if n and other is not ax and title in ("", name)
+                and all(abs(getattr(box, e) - getattr(b, e)) <= FRAME_TOL
+                        for e in across)
+                and (getattr(box, along[0]) >= getattr(b, along[1])
+                     or getattr(b, along[0]) >= getattr(box, along[1]))]
+            if beside and not any(agrees for _, agrees in beside):
+                out.append(
+                    f"ax{fig.axes.index(ax)} hides its {axis} tick labels but "
+                    f"is not on the {axis} scale of "
+                    f"ax{fig.axes.index(beside[0][0])}")
+    return out
+
+
 def check_redundancy(fig: Figure, r: Any) -> tuple[bool | str, str]:
     """Panels on the same scale should share their axis furniture.
+
+    The converse fails too: a panel that hides its tick labels is read on its
+    neighbour's scale, and has to be on it. See `_hidden_scales`.
 
     Same-row panels are compared on their y axis and same-column panels on
     their x axis. A repeated axis label, or a repeated run of tick labels on
@@ -3040,7 +3234,8 @@ def check_redundancy(fig: Figure, r: Any) -> tuple[bool | str, str]:
                 n - 1 for (_lim, _scale, _label, v), n in seen.items()
                 if v and n > 1)
 
-    ok = not dupes and not any(dup_ticks.values())
+    hidden = _hidden_scales(fig)
+    ok = not dupes and not any(dup_ticks.values()) and not hidden
     if ok:
         return True, "axis furniture not duplicated"
     # "column" for y and "row" for x: a repeated y axis is a column of numbers
@@ -3048,7 +3243,13 @@ def check_redundancy(fig: Figure, r: Any) -> tuple[bool | str, str]:
     bits = dupes + [f"repeated {axis} tick {shape} x{dup_ticks[axis]}"
                     for axis, shape in (("y", "column"), ("x", "row"))
                     if dup_ticks[axis]]
-    return False, "; ".join(bits) + "  [FIX] use sharex/sharey"
+    fixes = []
+    if bits:
+        fixes.append("use sharex/sharey")
+    if hidden:
+        fixes.append("give those panels one set of limits, or show the hidden "
+                     "tick labels")
+    return False, ("; ".join(bits + hidden) + "  [FIX] " + "; ".join(fixes))
 
 
 def _math_glyphs(t: Any) -> list | None:
@@ -3222,8 +3423,12 @@ def check_type_size(fig: Figure, r: Any, scale: float | None = None,
     if small or large or scripts:
         bits = []
         if small:
+            authored = _advise_at_least(floor, scale)
+            if _above_ceiling(authored * scale, ceiling):
+                authored = _advise_at_least(floor, scale, 2)
             bits.append(f"under {floor}pt on page at scale {scale:.2f}: "
-                        f"{small[:4]}  [FIX] cut words, do not shrink type")
+                        f"{small[:4]}  [FIX] set text at {authored}pt or more "
+                        "as authored; if it does not fit, cut words")
         if large:
             authored = _advise_at_most(ceiling, scale)
             fix = (f"set text at {authored}pt as authored, "
@@ -3238,13 +3443,14 @@ def check_type_size(fig: Figure, r: Any, scale: float | None = None,
                    else f"no base under the {ceiling}pt maximum lifts the "
                    "script to the floor: cut the script, e.g. "
                    "`set_major_formatter(LogFormatter())` for log ticks, or "
-                   "set `text.usetex`, whose scripts stop at 5pt")
+                   "set `text.usetex` at a whole-point size, whose scripts "
+                   "stop at 5pt")
             bits.append(
                 f"mathtext script under {MATH_SCRIPT_FLOOR_PT}pt on page at "
                 f"scale {scale:.2f}: {sorted(set(scripts))[:4]}  [FIX] {fix}"
                 "  [WHY] matplotlib shrinks 0.7 per script level with no "
-                "floor. LaTeX stops at scriptscript and never sets math type "
-                "under 5pt")
+                "floor. LaTeX stops at scriptscript, and no size in its table "
+                "is under 5pt")
         return False, "; ".join(bits)
 
     # The advisory: lowercase x-height against the start of fluent reading.
@@ -3298,8 +3504,8 @@ def check_type_size(fig: Figure, r: Any, scale: float | None = None,
             "x-height of 0.2 degrees, 4pt at 40cm")
     if placed_frac < PLACED_FRAC_WARN:
         warnings.append(f"placed at {placed_frac:.0%} of content width"
-                        " — labels may be too small to read; author at the"
-                        " width it ships at")
+                        " — labels may be too small to read  [FIX] author at"
+                        " the width it ships at")
     if warnings:
         return "warn", "; ".join([detail] + warnings)
     return True, detail
@@ -3805,6 +4011,8 @@ def _data_colors_by_axes(
       nothing in the figure means. Whether the connector's *stroke* is thick
       enough to see is a real question and `check_line_weight` still asks it.
     - the ink tokens, per `INK_TOKENS` above
+    - an unlabelled line in any other neutral, which is a rule or a context
+      curve; see `_neutral_furniture`
     """
     return {ax: _flatten(artists)
             for ax, artists in _data_artists_by_axes(fig).items()}
@@ -3819,13 +4027,74 @@ def _flatten(artists: list[tuple[Any, str | None, str, list[str]]]
 
 def _data_artists_by_axes(
         fig: Figure) -> dict[Axes, list[tuple[Any, str | None, str, list[str]]]]:
-    """`_data_artists` for every panel that draws a categorical colour."""
+    """`_data_artists` for every panel that draws a categorical colour, each
+    hue in one spelling."""
     out = {}
     for ax in _all_axes(fig):
-        artists = _data_artists(ax)
+        artists = [a for a in _data_artists(ax) if not _neutral_furniture(a)]
         if artists:
             out[ax] = artists
-    return out
+    return _one_spelling(out)
+
+
+def _one_spelling(
+        by_ax: dict[Axes, list[tuple[Any, str | None, str, list[str]]]]
+) -> dict[Axes, list[tuple[Any, str | None, str, list[str]]]]:
+    """`by_ax` with hues within `HUE_SPELLING_TOL` renamed to the first drawn.
+
+    A line in a hex and its band in the same RGB rounded to two decimals read as
+    two series nobody could tell apart. Two labels on one kind of artist stay
+    apart, because there that reading is right.
+    """
+    labels: dict[str, dict[str, set[str]]] = {}
+    for artists in by_ax.values():
+        for _, label, kind, hexes in artists:
+            for h in hexes:
+                named = labels.setdefault(h, {}).setdefault(kind, set())
+                if label:
+                    named.add(label)
+    steps = range(-HUE_SPELLING_TOL, HUE_SPELLING_TOL + 1)
+    near = sorted(itertools.product(steps, repeat=3),
+                  key=lambda d: sum(map(abs, d)))
+    first: dict[tuple[int, ...], str] = {}
+    spelled: dict[str, str] = {}
+    for h, kinds in labels.items():
+        rgb = tuple(bytes.fromhex(h[1:]))
+        for step in near:
+            root = first.get(tuple(c + d for c, d in zip(rgb, step)))
+            if root and all(len(named | labels[root].get(kind, set())) < 2
+                            or named == labels[root].get(kind)
+                            for kind, named in kinds.items()):
+                spelled[h] = root
+                for kind, named in kinds.items():
+                    labels[root].setdefault(kind, set()).update(named)
+                break
+        else:
+            first[rgb] = spelled[h] = h
+    return {ax: [(artist, label, kind,
+                  list(dict.fromkeys(spelled[h] for h in hexes)))
+                 for artist, label, kind, hexes in artists]
+            for ax, artists in by_ax.items()}
+
+
+def _neutral_furniture(
+        harvested: tuple[Any, str | None, str, list[str]]) -> bool:
+    """Whether a `_data_artists` entry is an unlabelled neutral line.
+
+    Exact matching against `INK_TOKENS` passed a zero line in `#777570` and
+    failed it in `#777571`. `check_mark_contrast` still measures these lines:
+    a rule nobody can see is a finding whatever its role.
+    """
+    from matplotlib.collections import LineCollection
+    from matplotlib.lines import Line2D
+
+    artist, label, _, hexes = harvested
+    if label or not (isinstance(artist, LineCollection)
+                     or isinstance(artist, Line2D)
+                     and _no_marker(artist.get_marker())):
+        return False
+    return all(max(rgb) - min(rgb) <= NEUTRAL_SPREAD_MAX
+               for rgb in (bytes.fromhex(h[1:]) for h in hexes))
 
 
 def _drawn_patches(ax: Axes) -> list[Any]:
@@ -3941,12 +4210,11 @@ def _axes_all_pairs(ax: Axes,
     nothing."""
     if any(kind == "marks" for _, _, kind, _ in artists):
         return True
-    legend = ax.get_legend()
-    if legend is not None and legend.get_visible():
+    if any(lg.get_visible() for lg in _legends(ax)):
         return True
     parent: Any = ax.figure
     while parent is not None:
-        if any(lg.get_visible() for lg in getattr(parent, "legends", ())):
+        if any(lg.get_visible() for lg in _legends(parent)):
             return True
         parent = getattr(parent, "_parent", None)
     return False
@@ -4316,6 +4584,22 @@ def _carried(a: dict[str, set[tuple[Any, ...]]],
     return not shared or any(a[k].isdisjoint(b[k]) for k in shared)
 
 
+def _channels(ax: Axes, artists: list[tuple[Any, str | None, str, list[str]]],
+              ) -> dict[str, dict[str, set[tuple[Any, ...]]]]:
+    """`{hex: {kind: {_second_channel, ...}}}` for one panel's `_data_artists`,
+    which is what `_carried` compares."""
+    channels: dict[str, dict[str, set[tuple[Any, ...]]]] = {}
+    # Error bars are their own kind: plain in every series, filed as lines
+    # they cancelled the dash or marker on the series' line.
+    bars = _errorbar_bars(ax)
+    for artist, _, kind, hexes in artists:
+        key = "bars" if id(artist) in bars else kind
+        for h in hexes:
+            channels.setdefault(h, {}).setdefault(key, set()).add(
+                _second_channel(artist, kind))
+    return channels
+
+
 def _separation(cp: Any, ax: Axes, distinct: list[str],
                 artists: list[tuple[Any, str | None, str, list[str]]],
                 ) -> tuple[list[str], list[str]]:
@@ -4327,15 +4611,7 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
     comment makes secondary encoding mandatory below it, and the row's [FIX]
     asks for it. `NORMAL_FLOOR` is excused by nothing, as its comment says.
     `artists` is `_data_artists(ax)`, harvested once by the caller."""
-    channels: dict[str, dict[str, set[tuple[Any, ...]]]] = {}
-    # Error bars are their own kind: plain in every series, filed as lines
-    # they cancelled the dash or marker on the series' line.
-    bars = _errorbar_bars(ax)
-    for artist, _, kind, hexes in artists:
-        key = "bars" if id(artist) in bars else kind
-        for h in hexes:
-            channels.setdefault(h, {}).setdefault(key, set()).add(
-                _second_channel(artist, kind))
+    channels = _channels(ax, artists)
     measured = []
     for i, j in sorted(_gated_pairs(ax, distinct, artists)):
         a, b = distinct[i], distinct[j]
@@ -4364,7 +4640,8 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
         # the row can see are the ones worth naming.
         fails.append(cvd(a, b, sep)
                      + "  [FIX] separate the pair by dash, marker, hatch "
-                       "or mark type as well as hue, or move one of the pair")
+                       "or mark type as well as hue, and name both, or move "
+                       "one of the pair")
     else:
         a, b, sep, _ = min(measured, key=lambda m: m[2]["cvd"])
         detail = cvd(a, b, sep)
@@ -4379,9 +4656,54 @@ def _separation(cp: Any, ax: Axes, distinct: list[str],
     return fails, notes
 
 
+def _faint_unnamed(
+        fig: Figure,
+        by_ax: dict[Axes, list[tuple[Any, str | None, str, list[str]]]]
+) -> list[str]:
+    """Series under `MARK_CONTRAST_MIN` that only a legend names, described.
+
+    `check_palette` asks a direct label of these hues, because a legend leaves
+    the reader matching a faint swatch to a faint curve. Read at full opacity:
+    a band's own transparency is not the hue's. An outline that reaches the
+    floor carries its fill. With no legend, `check_identity_channel` says it.
+    A panel holding an image is skipped, since its ground is not one colour.
+    Texts are matched to series as that row matches them.
+    """
+    panels = _all_axes(fig)
+    if not any(lg.get_visible() for lg in _all_legends(fig)):
+        return []
+    labels: dict[str, set[str]] = {}
+    ratios: dict[str, float] = {}
+    for ax, artists in by_ax.items():
+        if any(im.get_visible() for im in ax.images):
+            continue
+        behind = [255 * g for g in _ground_rgb(fig, ax)]
+        for artist, label, _, hexes in artists:
+            if not label:
+                continue
+            paints = [p for element in _paints(artist) for p in element]
+            best = max((_contrast_255([255 * c for c in p[:3]], behind)
+                        for p in paints), default=math.inf)
+            for h in hexes:
+                labels.setdefault(h, set()).add(label)
+                ratios[h] = min(ratios.get(h, math.inf), best)
+    if len(labels) < 2:
+        return []
+    texts = [t for ax in panels for t in ax.texts
+             if t.get_visible() and str(t.get_text()).strip()]
+    unnamed, spare = _unnamed_series(labels, texts)
+    if len(unnamed) <= spare:
+        return []
+    return [f"{min(names)!r} in {h} at {_round_down(ratios[h]):.1f}:1"
+            for h, names in labels.items()
+            if ratios[h] < MARK_CONTRAST_MIN and min(names) in unnamed]
+
+
 @_measured
 def check_series_color(fig: Figure) -> tuple[bool | str, str]:
     """The hues actually drawn, put through the palette gates.
+
+    Warns, rather than fails, on a series under 3:1 that only a legend names.
 
     The hole this closes: `check_palette.py` judges a list of hexes someone
     remembered to paste into a terminal, and this file never looked at color at
@@ -4508,14 +4830,22 @@ def check_series_color(fig: Figure) -> tuple[bool | str, str]:
         (len(list(dict.fromkeys(h for h, _, _ in items)))
          for items in by_ax.values()), default=0)
     head = f"up to {max_per_panel} data hues per panel"
+    faint = _faint_unnamed(fig, artists_by_ax)
+    advice = (f"under {MARK_CONTRAST_MIN}:1 on the ground and named only in "
+              f"the legend: {', '.join(faint[:4])}  [FIX] label each at the "
+              "mark  [WHY] a legend leaves the reader matching a faint swatch "
+              "to a faint mark") if faint else ""
     if fails:
-        return False, f"{head}; " + "; ".join(fails)
+        return False, f"{head}; " + "; ".join(fails + [advice] * bool(faint))
     if cp is None:
         # The hue-count and identity-collision checks above ran; separation,
         # the reason this row exists, did not. A pass would say otherwise.
         return "warn", (DID_NOT_RUN + f"{head}; " + "; ".join(notes)
                         + "  [FIX] copy check_palette.py in beside it, or "
-                        "install the package")
+                        "install the package"
+                        + (f"; {advice}" if faint else ""))
+    if faint:
+        return "warn", f"{head}; " + "; ".join(notes + [advice])
     if max_per_panel < 2 and not notes:
         return True, NOTHING_TO_CHECK + f"{head}, so no pair to separate"
     return True, f"{head}; " + ("; ".join(notes) if notes else "nothing to compare")
@@ -4588,7 +4918,8 @@ def _bar_rects(ax: Axes) -> list[Any]:
       `get_data_transform()` is not `ax.transData` and they never reach the
       rest of this. `test_a_shaded_span_is_not_a_bar` pins that.
     - unrotated, because a rotated rectangle has no baseline to stand on.
-    - visible.
+    - visible, with finite geometry. A bar for a missing value is NaN high,
+      draws nothing, and has no edge to compare.
 
     `ax.bar` puts its rectangles here too, so this reaches the container
     spelling and the hand-drawn one alike.
@@ -4598,6 +4929,8 @@ def _bar_rects(ax: Axes) -> list[Any]:
     return [p for p in ax.patches
             if type(p) is Rectangle
             and p.get_visible()
+            and all(math.isfinite(v) for v in (p.get_x(), p.get_y(),
+                                               p.get_width(), p.get_height()))
             and p.get_data_transform() is ax.transData
             and not abs(getattr(p, "get_angle", lambda: 0.0)() or 0.0) > 0.0]
 
@@ -4623,15 +4956,17 @@ def bars_rest_on_a_shared_edge(ax: Axes, vertical: bool) -> bool:
     misstates every one of them. A Gantt bar's length is a duration and its
     position is a start date; a waterfall segment's length is a delta and its
     base is the running total. Neither is measured from the axis edge, so
-    neither has a baseline to truncate, and the row's own advice - "the fix is
-    the form, not the axis" - is not actionable against them.
+    neither has a baseline to truncate, and the row's own advice, to start the
+    axis at zero, is not actionable against them.
 
     The shared edge is the modal one rather than a unanimous one, so a stacked
     chart is read by its bottom row rather than not at all. On its own that is
     too loose: a four-step waterfall had two segments land on the same edge by
     arithmetic. So every rectangle off the modal edge has to *stand on* the top
     of another one in its own column, which is what stacking is and what
-    floating is not.
+    floating is not. "In its column" means its centre lies inside the other's
+    width: a stack's layers need not have equal widths, and positions computed
+    two ways differ in the last bit.
 
     This is deliberately narrower than the detection path that reads a heap of
     loose rectangles, which has to decide whether they are a bar chart *at all*
@@ -4659,10 +4994,43 @@ def bars_rest_on_a_shared_edge(ax: Axes, vertical: bool) -> bool:
     if not tol:
         return True
     key, _ = Counter(round(base_of(p) / tol) for p in rects).most_common(1)[0]
-    tops = {(cross_of(p), round((base_of(p) + span_of(p)) / tol)) for p in rects}
-    return all(round(base_of(p) / tol) == key
-               or (cross_of(p), round(base_of(p) / tol)) in tops
-               for p in rects)
+
+    # By rounded top, so a histogram of n bars is not n^2 comparisons.
+    tops: dict[int, list[tuple[float, float, float]]] = {}
+    for p in rects:
+        top = base_of(p) + span_of(p)
+        side, width = cross_of(p)
+        tops.setdefault(round(top / tol), []).append(
+            (top, min(side, side + width), max(side, side + width)))
+
+    def grounded(p: Any) -> bool:
+        base = base_of(p)
+        if abs(base - key * tol) <= tol:
+            return True
+        side, width = cross_of(p)
+        centre = side + width / 2
+        slot = round(base / tol)
+        return any(abs(base - top) <= tol and left <= centre <= right
+                   for k in (slot - 1, slot, slot + 1)
+                   for top, left, right in tops.get(k, ()))
+
+    return all(grounded(p) for p in rects)
+
+
+def _bars_from_zero(ax: Axes, con: Any, vertical: bool) -> bool:
+    """Whether every bar in this container is measured from zero.
+
+    `bars_rest_on_a_shared_edge` reads the whole panel, so floating bars beside
+    an ordinary series answer for both. A container whose own bars all start at
+    zero is cut by a truncated axis whatever else is drawn. A container of
+    zero-length bars, as drawn for a legend entry, encodes nothing.
+    """
+    own = {id(p) for p in con}
+    rects = [p for p in _bar_rects(ax) if id(p) in own]
+    base_of, span_of, _, lim = _bar_axis(ax, vertical)
+    tol = abs(lim[1] - lim[0]) * FORM_BAR_BASELINE_TOL
+    return (any(span_of(p) for p in rects)
+            and all(abs(base_of(p)) <= tol for p in rects))
 
 
 def _baselined_bars(ax: Axes) -> str | None:
@@ -4720,13 +5088,29 @@ def _baselined_bars(ax: Axes) -> str | None:
     return None
 
 
+def _scale_holds_zero(axis: Any) -> bool:
+    """Whether this axis could show zero, and so whether leaving it out was a
+    choice. Asked of the scale rather than read off its name, so `symlog`,
+    `asinh` and a project's own scale are answered too.
+
+    Both questions are needed. A log scale clips zero to a finite number, and
+    only its limits refuse it; a `function` scale built on `np.log` accepts zero
+    as a limit, and only its transform refuses it.
+    """
+    import numpy as np
+    low, _ = axis.limit_range_for_scale(0.0, 1.0)
+    with np.errstate(all="ignore"):
+        at_zero = axis.get_transform().transform(np.array([0.0]))
+    return low == 0 and bool(np.isfinite(at_zero).all())
+
+
 @_measured
 def check_form(fig: Figure) -> tuple[bool | str, str]:
     """The mechanical subset of form choice - the three cases where the form is
     wrong no matter what the data is: a pie or donut (any `Wedge`), a 3D axes,
-    and bars standing on a shared baseline along a linear axis that starts above
-    zero. `references/choosing-a-form.md` carries the judgement calls this
-    cannot make.
+    and bars standing on a shared baseline along an axis that could show zero
+    and stops short of it. `references/choosing-a-form.md` carries the
+    judgement calls this cannot make.
 
     Returns False naming each case found, else True.
     """
@@ -4736,69 +5120,131 @@ def check_form(fig: Figure) -> tuple[bool | str, str]:
     bad = []
     for i, ax in enumerate(_all_axes(fig)):
         if any(isinstance(p, Wedge) for p in ax.patches):
-            bad.append(f"ax{i} pie/donut: angle and area are the two tasks the "
-                       "eye judges worst - a dot plot or a bar reads as position")
+            bad.append(f"ax{i} pie/donut  [FIX] draw a dot plot or a bar chart"
+                       "  [WHY] both are read as position, which is judged more "
+                       "accurately than angle or area")
         if hasattr(ax, "get_zlim"):
-            bad.append(f"ax{i} 3D: perspective makes the encoding unreadable and "
-                       "occludes data - facet or use color for the third variable")
-        orientation = next(
-            (getattr(con, "orientation", "vertical")
-             for con in getattr(ax, "containers", [])
-             if isinstance(con, BarContainer)), None)
+            bad.append(f"ax{i} 3D  [FIX] facet, or use color for the third "
+                       "variable  [WHY] perspective distorts the encoding and "
+                       "hides data")
+        bars: dict[str, list[Any]] = {}
+        for con in getattr(ax, "containers", []):
+            if isinstance(con, BarContainer):
+                bars.setdefault(getattr(con, "orientation", None) or "vertical",
+                                []).append(con)
         # Bars drawn by hand leave no container behind, so the patches are read
         # directly when there is none. Same verdict either way, which is the
         # point: the two spellings draw the identical figure.
-        if orientation is None:
-            orientation = _baselined_bars(ax)
+        if not bars:
+            drawn = _baselined_bars(ax)
+            directions = [drawn] if drawn else []
         # A container says these are bars; it does not say they stand on a
         # baseline. `ax.barh(left=...)` draws a Gantt chart and
         # `ax.bar(bottom=...)` draws a waterfall, and each bar there carries
         # its own offset, so there is no shared edge for a truncated axis to
         # cut. `_baselined_bars` excludes both on the hand-drawn route.
-        elif not bars_rest_on_a_shared_edge(ax, orientation == "vertical"):
-            orientation = None
-        if orientation is None:
-            continue
+        else:
+            directions = [
+                d for d, cons in bars.items()
+                if bars_rest_on_a_shared_edge(ax, d == "vertical")
+                or any(_bars_from_zero(ax, c, d == "vertical") for c in cons)]
 
-        vertical = orientation == "vertical"
-        lim = ax.get_ylim() if vertical else ax.get_xlim()
-        scale = ax.get_yscale() if vertical else ax.get_xscale()
-        # A log axis cannot include zero, so a log bar chart is truncated by
-        # construction and this gate has nothing to say about it.
-        # Negative bars hang from zero too, so an axis that stops short of
-        # zero from below cuts them the same way.
-        if scale == "linear" and (min(lim) > 0 or max(lim) < 0):
-            axis = "y" if vertical else "x"
-            edge = min(lim) if min(lim) > 0 else max(lim)
-            bad.append(
-                f"ax{i} bars on a truncated {axis} axis (stops at "
-                f"{edge:.4g}, short of zero): bar length encodes the value, so a "
-                "cut baseline misstates every ratio  [FIX] the fix is the "
-                "form, not the axis - use a dot plot")
+        for direction in directions:
+            vertical = direction == "vertical"
+            lim = ax.get_ylim() if vertical else ax.get_xlim()
+            scaled = ax.yaxis if vertical else ax.xaxis
+            # A log axis cannot include zero, so a log bar chart is truncated by
+            # construction and this gate has nothing to say about it.
+            # Negative bars hang from zero too, so an axis that stops short of
+            # zero from below cuts them the same way.
+            # Within the tolerance a base is read with: `0.1 + 0.2 - 0.3` is
+            # 5.6e-17, and is zero on the page.
+            tol = abs(lim[1] - lim[0]) * FORM_BAR_BASELINE_TOL
+            if ((min(lim) > tol or max(lim) < -tol)
+                    and _scale_holds_zero(scaled)):
+                axis = "y" if vertical else "x"
+                edge = min(lim) if min(lim) > 0 else max(lim)
+                bad.append(
+                    f"ax{i} bars on a truncated {axis} axis (stops at "
+                    f"{edge:.4g}, short of zero): bar length encodes the value, "
+                    "so a cut baseline misstates every ratio  [FIX] start "
+                    "the axis at zero; if zero is not meaningful, use a dot "
+                    "plot")
     if not bad:
         return True, "no pie, no 3D, no truncated bar baseline"
     return False, "; ".join(bad)
 
 
+def _unnamed_series(labels: dict[str, set[str]],
+                    texts: Sequence[Any]) -> tuple[list[str], int]:
+    """`(names, spare)`: the series no text names, and how many texts name none.
+
+    A text names a series when it carries the label as a word, is itself part of
+    the label, or is drawn in the series' hue. `labels` is `{hex: labels}`, and
+    one hue's artists are one series: naming the curve names its band.
+    """
+    from matplotlib.colors import to_hex
+
+    def flat(s: Any) -> str:
+        return " ".join(str(s).split()).casefold()
+
+    def holds(whole: str, part: str) -> bool:
+        return re.search(rf"(?<!\w){re.escape(part)}(?!\w)", whole) is not None
+
+    words = [(flat(t.get_text()), to_hex(t.get_color())) for t in texts]
+    used: set[int] = set()
+    unnamed: dict[tuple[str, ...], str] = {}
+    for hue, names in labels.items():
+        hits = {i for i, (text, color) in enumerate(words)
+                if color == hue
+                or any(holds(text, flat(n))
+                       or (len(text) > 2 and holds(flat(n), text))
+                       for n in names)}
+        used |= hits
+        if not hits:
+            unnamed.setdefault(tuple(sorted(names)), min(names))
+    return list(unnamed.values()), len(words) - len(used)
+
+
 def check_identity_channel(fig: Figure) -> tuple[bool | str, str]:
-    """Identity carried by color and nothing else.
+    """Series the figure draws in different hues and never names.
 
     A warning rather than a gate, and the reason is honesty about what the
-    script can see: it can count the hues, but it cannot tell a direct label
-    from any other piece of text in the axes. Failing on that guess would fire
-    on correct work, and a gate people learn to skip is worse than no gate.
+    script can see. A text that names a series by its label or its hue is a
+    direct label. A text that does neither may still be one, worded differently
+    from the `label=` it stands for, so it is counted against the series left
+    over: one stray "n = 12" does not name two curves, and two unrelated notes
+    are still taken for two labels.
     """
-    labeled = {h for h, label in _data_colors(fig) if label}
-    if len(labeled) < 2:
+    labels: dict[str, set[str]] = {}
+    for h, label in _data_colors(fig):
+        if label:
+            labels.setdefault(h, set()).add(label)
+    if len(labels) < 2:
         return True, NOTHING_TO_CHECK + "fewer than two identified series"
     panels = _all_axes(fig)
-    if (any(f.legends for f in _all_figures(fig))
-            or any(ax.get_legend() is not None for ax in panels)):
-        return True, f"{len(labeled)} series, legend present"
-    if any(ax.texts for ax in panels):
-        return True, f"{len(labeled)} series, in-axes text (assumed direct labels)"
-    return "warn", (f"{len(labeled)} series told apart by hue alone - no legend "
-                    "and no text in the axes"
+    if _all_legends(fig):
+        return True, f"{len(labels)} series, legend present"
+    texts = [t for ax in panels for t in ax.texts
+             if t.get_visible() and str(t.get_text()).strip()]
+    unnamed, spare = _unnamed_series(labels, texts)
+    if not unnamed:
+        return True, f"{len(labels)} series, each named by a direct label"
+    if len(unnamed) <= spare:
+        return True, f"{len(labels)} series, in-axes text (assumed direct labels)"
+
+    channels: dict[str, dict[str, set[tuple[Any, ...]]]] = {}
+    for ax, artists in _data_artists_by_axes(fig).items():
+        for h, kinds in _channels(ax, artists).items():
+            for kind, seen in kinds.items():
+                channels.setdefault(h, {}).setdefault(kind, set()).update(seen)
+    carried = all(_carried(channels[a], channels[b])
+                  for a, b in itertools.combinations(labels, 2))
+    apart = ("told apart by more than hue, but not named" if carried
+             else "told apart by hue alone")
+    missing = ("no text in the axes" if not texts else
+               "no text in the axes naming " + ", ".join(map(repr, unnamed[:4])))
+    return "warn", (f"{len(labels)} series {apart} - no legend and {missing}"
                     "  [FIX] add direct labels rather than a legend: they remove "
                     "the match-the-swatch step, and orange and sky blue are "
                     "under 3:1 on white, where that step is hardest")
@@ -5014,16 +5460,7 @@ def _legend_text_ids(fig: Figure) -> set[int]:
     ax` guard, because a legend child's `.axes` resolves to the parent axes. The
     attribution check has to drop them explicitly or it fails every figure that
     keeps a legend."""
-    ids: set[int] = set()
-    legends = [lg for f in _all_figures(fig) for lg in f.legends]
-    for ax in _all_axes(fig):
-        lg = ax.get_legend()
-        if lg is not None:
-            legends.append(lg)
-    for lg in legends:
-        for t in lg.get_texts():
-            ids.add(id(t))
-    return ids
+    return {id(t) for lg in _all_legends(fig) for t in lg.get_texts()}
 
 
 def _box_distance(bb: Any, pts: np.ndarray) -> float:
@@ -5300,7 +5737,7 @@ def _is_dashed_linestyle(ls: Any) -> bool:
 
 
 def _negative_levels_are_dashed(cs: Any) -> bool:
-    """Whether a ContourSet ships its negative levels dashed.
+    """Whether matplotlib dashed a ContourSet's negative levels by default.
 
     Asked of the strokes the set actually drew — `get_linestyle()` returns one
     (offset, dashes) per level, and a `dashes` of None is solid — rather than
@@ -5318,6 +5755,10 @@ def _negative_levels_are_dashed(cs: Any) -> bool:
         return False
     negative = [i for i, lv in enumerate(levels) if lv < 0]
     if not negative:
+        return False
+    # `linestyles` holds what the caller passed. Dashes the author asked for
+    # are not matplotlib's default.
+    if getattr(cs, "linestyles", None) is not None:
         return False
 
     try:
@@ -5470,7 +5911,7 @@ def _marks_rim(artist: Any, ax: Axes) -> Any:
     Sixteen points on an ellipse of the drawn mark's half width and half
     height, edge stroke included, kept where Agg draws. A line's marks are
     sized by `marker_extent_pt`; a scatter's path at `sqrt(s)` is widened by
-    `collection_stroke_pt` the same way. Read at the centres, the ground was
+    `_scatter_box_pt` the same way. Read at the centres, the ground was
     what lay under the faces: a line drawn by its own `plot` along a scatter was the
     ground for its marks whatever its width, and one `'o-'` line's own stroke
     never was. Read here, a line under its own marks is their ground once it
@@ -5497,11 +5938,11 @@ def _marks_rim(artist: Any, ax: Axes) -> Any:
         px = np.asarray(artist.get_offset_transform().transform(offsets),
                         dtype=float)
         # matplotlib cycles paths and sizes over the offsets.
-        side = np.array([[e.width, e.height]
-                         for e in (p.get_extents() for p in paths)])
-        n = np.arange(len(px))
-        drawn = np.sqrt(sizes[n % len(sizes)])[:, None] * side[n % len(side)]
-        drawn = drawn + collection_stroke_pt(artist) * (drawn[:, ::-1] > 0)
+        diameter = np.sqrt(np.resize(sizes, len(px)))
+        drawn = np.empty((len(px), 2))
+        for i, path in enumerate(paths[:len(px)]):
+            drawn[i::len(paths)] = _scatter_box_pt(artist, path,
+                                                   diameter[i::len(paths)])
         rows = np.c_[px, drawn * k / 2][np.isfinite(px).all(axis=1)]
     rows = _drawn_rows(rows, artist, ax)
     if not len(rows):
@@ -5829,12 +6270,24 @@ def _banking_segments(ax: Axes) -> np.ndarray | None:
         # Through the line's own transform, as `_polyline_px` reads it. A
         # non-finite vertex is a gap in the stroke, so segments are taken
         # within each finite run and never across one.
+        # A log or logit axis clips a value it cannot place to a far-off
+        # number, which reads as a stroke of thousands of inches.
+        carries = line.get_transform().contains_branch_seperately(ax.transData)
+        xy = xy.copy()
+        for k, (on, axis) in enumerate(zip(carries, (ax.xaxis, ax.yaxis))):
+            kind = axis.get_scale()
+            if on and kind in ("log", "logit"):
+                xy[xy[:, k] <= 0, k] = np.nan
+            if on and kind == "logit":
+                xy[xy[:, k] >= 1, k] = np.nan
         pts = line.get_transform().transform(xy)
         finite = np.isfinite(pts).all(axis=1)
         if finite.sum() < BANKING_MIN_POINTS:
             continue
         d = np.diff(pts, axis=0)[finite[1:] & finite[:-1]]
-        if not len(d) or not (np.all(d[:, 0] > 0) or np.all(d[:, 0] < 0)):
+        # A repeated x is a step in the curve, and is kept.
+        if not len(d) or not d[:, 0].any() or not (
+                np.all(d[:, 0] >= 0) or np.all(d[:, 0] <= 0)):
             continue
         d = np.abs(d)
         if np.ptp(pts[finite, 1]) < line.get_linewidth() * ax.figure.dpi / 72:
@@ -5890,13 +6343,12 @@ def _banking_factor(ax: Axes) -> float | None:
 def check_banking(fig: Figure) -> tuple[bool | str, str]:
     """Whether a panel's aspect ratio lets the reader compare rates of change.
 
-    Banking to 45 degrees is Cleveland's: slope discrimination is most accurate
-    near 45 and falls away either side of it, so the aspect should put the
-    strokes there. The aspect that does it is Talbot, Gerth & Hanrahan's, the
-    one minimising the strokes' arc length at constant area; `_banking_factor`
-    says why that and not the median slope. A cycle that is plain in one aspect
-    ratio is invisible in another, and the wrong one is usually the one the
-    default produced.
+    Banking to 45 degrees is Cleveland's, a starting point and not an optimum:
+    `choosing-a-form.md` cites the later experiment. The aspect used here is
+    Talbot, Gerth & Hanrahan's, the one minimising the strokes' arc length at
+    constant area; `_banking_factor` says why that and not the median slope. A
+    cycle that is plain in one aspect ratio is invisible in another, and the
+    wrong one is usually the one the default produced.
 
     The failure is a resolution failure, and it is measurable. On a saw wave
     whose decay limbs alternate between two rates, one exactly twice the other:
@@ -5935,8 +6387,7 @@ def check_banking(fig: Figure) -> tuple[bool | str, str]:
     return "warn", ("; ".join(bad)
                     + "  [FIX] set the panel aspect, or the figure size, to the "
                       "ratio named above"
-                      "  [WHY] Cleveland banks to 45 degrees, where slope "
-                      "discrimination is most accurate; at this aspect two "
+                      "  [WHY] Cleveland banks to 45 degrees; at this aspect two "
                       "rates that differ by a factor of two can land under 2 "
                       "degrees apart")
 
@@ -6206,17 +6657,12 @@ def check_colormap(fig: Figure) -> tuple[bool | str, str]:
 def check_fonts(fig: Figure) -> tuple[bool | str, str]:
     """Two silent failures between the figure on screen and the file you submit.
 
-    *Type 3.* Matplotlib defaults `pdf.fonttype` and `ps.fonttype` to 3. IEEE
-    PDF eXpress requires embedded Type 1 or TrueType and does not accept Type 3,
-    so the upload is refused before a reviewer sees it. ACM and Elsevier check
-    embedding in production instead, which is the same problem surfacing after
-    acceptance rather than a milder one. Neither publishes a rule rejecting a
-    submission for it, and this docstring said they did until the prose audit
-    read the sources. Nothing warns you either way: the figure renders
-    identically, and the paper bounces at the latest and most expensive possible
-    moment. Type 42 embeds TrueType outlines instead. `figure.mplstyle` sets it;
-    this catches the project that did not copy the sheet, and the notebook that
-    called `rcParams.update` afterwards.
+    *Type 3.* Matplotlib defaults `pdf.fonttype` and `ps.fonttype` to 3, which
+    some venues do not accept; `style-guide.md` names two and quotes them.
+    Nothing warns you: the figure renders identically. Type 42 embeds TrueType
+    outlines instead. `figure.mplstyle` sets it; this catches the project that
+    did not copy the sheet, and the notebook that called `rcParams.update`
+    afterwards.
 
     *Silent substitution.* When none of the faces named in `font.<family>` is
     installed, matplotlib falls back to its own default and logs nothing at
@@ -6242,9 +6688,8 @@ def check_fonts(fig: Figure) -> tuple[bool | str, str]:
              if int(mpl.rcParams[k]) == 3]
     if type3:
         notes.append(f"{' and '.join(type3)} = 3 (Type 3)  [FIX] set "
-                     "pdf.fonttype and ps.fonttype to 42  [WHY] IEEE PDF "
-                     "eXpress refuses the upload, and ACM and Elsevier catch "
-                     "it in production")
+                     "pdf.fonttype and ps.fonttype to 42  [WHY] some venues do "
+                     "not accept Type 3 fonts, and nothing on screen shows it")
 
     family = mpl.rcParams["font.family"]
     families = ([family] if isinstance(family, str) else list(family)) or [
@@ -6286,8 +6731,8 @@ def describe(fig: Figure, text: str) -> Figure:
     """Attach a text description to a figure, for readers who cannot see it.
 
     Across 100,000 public Jupyter notebooks, 99.81% of programmatically
-    generated images shipped with no alt text at all, and the overwhelming
-    majority of them were matplotlib. Matplotlib has no field for this, so the
+    generated images shipped with no alt text at all, and matplotlib was the
+    charting library imported most. Matplotlib has no field for this, so the
     description is stashed on the figure and handed to `savefig`:
 
         describe(fig, "Validation loss against training epoch for three "
@@ -6525,10 +6970,12 @@ def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
 
     from matplotlib.colors import to_hex
     from matplotlib.collections import LineCollection, PathCollection
+    from matplotlib.lines import Line2D
 
     found: dict[str, list[int]] = {}
     unmeasured: list[str] = []
     measured = 0
+    lines = others = False
     for i, ax in enumerate(_all_axes(fig)):
         if not ax.get_visible():
             continue
@@ -6552,6 +6999,14 @@ def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
                     (_contrast_255([255 * c for c in _over(p[:3], p[3], ground)],
                                    behind), p) for p in paints)
                 if best < MARK_CONTRAST_MIN:
+                    # A stroke has no edge to darken: an outline drawn as a
+                    # path effect is not read.
+                    if (isinstance(artist, LineCollection)
+                            or isinstance(artist, Line2D)
+                            and _no_marker(artist.get_marker())):
+                        lines = True
+                    else:
+                        others = True
                     alpha = f" at alpha {paint[3]:.2g}" if paint[3] < 1 else ""
                     # Floored, so 2.996 cannot print as the 3.00 it misses.
                     said = (f"{to_hex(paint)}{alpha} at "
@@ -6561,12 +7016,14 @@ def check_mark_contrast(fig: Figure) -> tuple[bool | str, str]:
                         panels.append(i)
     skipped = "; not measured: " + ", ".join(unmeasured) if unmeasured else ""
     if found:
+        outline = (f"outline the mark in a dark edge of {FURNITURE_FLOOR_PT}pt "
+                   "or more on the page, or ") if others else ""
         return False, (
             f"under {MARK_CONTRAST_MIN}:1 on the ground: "
             + "; ".join(", ".join(f"ax{i}" for i in where) + ": " + said
                         for said, where in found.items())
-            + skipped + "  [FIX] outline the mark in a dark edge, or use a "
-            "darker hue; on white "
+            + skipped + f"  [FIX] {outline}use a darker hue"
+            + (" for a line" if lines and others else "") + "; on white "
             + ", ".join(MARK_CONTRAST_HUES) + " clear it  [WHY] WCAG 2.2 "
             "SC 1.4.11: a reader with low vision may not see the mark at all")
     if unmeasured:
@@ -6772,8 +7229,9 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
             authored dpi times the device pixel ratio; `_original_dpi` stays
             the authored one.
         scale: Placed size over authored size, overriding `page_scale`
-            outright.
+            outright. Raises ValueError unless finite and above 0.
         placed_frac: Fraction of the content width the figure is placed at.
+            Raises ValueError outside (0, 1].
         venue: A key of `VENUE_WIDTH_PT`, overriding `CONTENT_WIDTH_PT`.
         context_axes: Axes whose fill is a context surface, not data ink.
         strict_accessibility: Fail a missing or short description, and add
@@ -6783,6 +7241,11 @@ def audit(fig: Figure, scale: float | None = None, placed_frac: float = 1.0,
         `(ok, rows)`. `rows` are `(label, status, detail)`, one per gate, in
         report order; `ok` is False only when a row is a hard False.
     """
+    # Before the gates run: `_rows` catches what a gate raises and calls it a
+    # defect in the checker, and these are the caller's.
+    if scale is not None:
+        _positive("scale", scale)
+    _check_placed_frac(placed_frac)
     with _measuring(fig):
         rows = _rows(fig, scale, placed_frac, venue, context_axes,
                      strict_accessibility)
@@ -7157,7 +7620,7 @@ def main() -> None:
         print("Verify against `\\the\\textwidth` in your own document before "
               "trusting one for anything that matters.\n")
         for name, pt in sorted(VENUE_WIDTH_PT.items()):
-            print(f"  {name:<16} {pt:>7.2f} pt   ({pt / 72:.2f} in)")
+            print(f"  {name:<16} {pt:>7.2f} pt   ({_round_down(pt / 72, 2):.2f} in)")
         print()
         return
 

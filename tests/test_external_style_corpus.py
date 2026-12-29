@@ -202,7 +202,8 @@ def test_no_palette_published_as_colourblind_safe_is_rejected():
     """
     labelled = [s for s in CVD_SAFE if s in external_styles()]
     rejected = {s: sweep()[s]["Series color"] for s in labelled
-                if sweep()[s].get("Series color", True) is not True}
+                if sweep()[s].get("Series color", True) is False}
+    # A warning is about contrast on the page, not separation.
     assert not rejected, (
         f"{rejected} are published as colourblind-safe by their own authors "
         f"and the Series color gate rejects them. CVD_TARGET is derived from "

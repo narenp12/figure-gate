@@ -89,11 +89,11 @@ Composition audit: loss
   [PASS] Mark ratio         nothing to check: fewer than two mark sizes
   [PASS] Overplotting       no scatter overplotting
   [PASS] Axis redundancy    axis furniture not duplicated
-  [FAIL] Type size          under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]  [FIX] cut words, do not shrink type
+  [FAIL] Type size          under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]  [FIX] set text at 6.0pt or more as authored; if it does not fit, cut words
   [PASS] Line weight        2 strokes, thinnest 1.50pt on page (floor 1.0)
   [PASS] Aspect (banking)   1 line panel, 3.5x from banked
   [PASS] Ink coverage       ink fraction: ax0 0.04 (typical 0.02-0.55)
-  [PASS] Series color       up to 2 data hues per panel; ax0: CVD worst ... dE 51.4 ...
+  [WARN] Series color       up to 2 data hues per panel; ... under 3.0:1 on the ground and named only in the legend: 'tuned' ... at 2.5:1  [FIX] label each at the mark ...
   [PASS] Dual axis          one data scale per frame
   [PASS] Chart form         no pie, no 3D, no truncated bar baseline
   [PASS] Hue-only identity  2 series, legend present
@@ -107,7 +107,7 @@ Composition audit: loss
   -> FIX THE MARKED CHECKS
 ```
 
-You have one `[FAIL]` and three `[WARN]` rows.
+You have one `[FAIL]` and four `[WARN]` rows.
 
 !!! note "A FAIL sets the verdict, a WARN does not"
 
@@ -121,7 +121,7 @@ Look at the row that failed:
 
 ```text
 [FAIL] Type size   under 6.0pt on page at scale 1.00: [(5.0, 'Epoch'), (5.0, 'Validation loss')]
-                   [FIX] cut words, do not shrink type
+                   [FIX] set text at 6.0pt or more as authored; if it does not fit, cut words
 ```
 
 Every detail string is built the same way. It names the measurement, the
@@ -133,8 +133,12 @@ axis labels to 5pt, and the floor is 6pt.
 Rather than change the two font sizes by hand, apply the style sheet you copied.
 It sets type sizes, line widths, colors, and font embedding together.
 
+Replace the legend too. Its first two colors, orange and sky blue, are faint on
+white, and a legend asks the reader to match a faint swatch to a faint curve.
+Text beside each curve does not.
+
 Add the style call before you create the figure, delete the two font-size
-arguments, and turn on `constrained_layout`:
+arguments, turn on `constrained_layout`, and label the curves where they are:
 
 ```python
 import matplotlib
@@ -156,15 +160,17 @@ ax.plot(epochs, baseline, label="baseline")
 ax.plot(epochs, tuned, label="tuned")
 ax.set_xlabel("Epoch")                    # no font size
 ax.set_ylabel("Validation loss")          # no font size
-ax.legend()
+ax.text(7, 0.87, "baseline")              # in place of the legend
+ax.text(4, 0.29, "tuned")
 
 report(fig, "loss")
 ```
 
-Run it again. Three rows change at once:
+Run it again. Four rows change at once:
 
 ```text
-  [PASS] Type size          smallest 9.5pt on page (floor 6.0)
+  [PASS] Type size          smallest 10.0pt on page (floor 6.0)
+  [PASS] Series color       up to 2 data hues per panel; ax0: CVD worst ... dE 51.2 ...
   [PASS] Style sheet        all 40 keys match figure.mplstyle
   [PASS] Fonts              Type 42 embedding, serif face resolves within the list
   [WARN] Alt text           no description attached  [FIX] ...
@@ -218,16 +224,16 @@ report(fig, "loss", venue="neurips", placed_frac=0.48)
 Two rows that passed a moment ago now fail:
 
 ```text
-  [FAIL] Type size    under 6.0pt on page at scale 0.44: [(4.2, 'baseline'), (4.2, 'tuned'), (4.4, '0.0'), (4.4, '0.2')]
-                      [FIX] cut words, do not shrink type
-  [FAIL] Line weight  under 1.0pt on page at scale 0.44: ['baseline at 0.71pt', 'tuned at 0.71pt']
-                      [FIX] set linewidth to at least 2.26 at this scale
+  [FAIL] Type size    under 6.0pt on page at scale 0.44: [(4.41, '0.0'), (4.41, '0.2'), (4.41, '0.4'), (4.41, '0.6')]
+                      [FIX] set text at 13.6pt or more as authored; if it does not fit, cut words
+  [FAIL] Line weight  under 1.0pt on page at scale 0.44: ['baseline at 0.70pt', 'tuned at 0.70pt']
+                      [FIX] set linewidth to at least 2.27 at this scale
                       [WHY] SIAM: lines thinner than one point break up or disappear in print
 ```
 
 Nothing about the figure changed. A 6-inch figure placed in a 2.65-inch slot is
 reproduced at 0.44 times its authored size, and every piece of type and every
-stroke shrinks with it. Your 9.5pt labels arrive at 4.2pt.
+stroke shrinks with it. Your 10pt labels arrive at 4.4pt.
 
 ## Step 7: Author at the size you place at
 
@@ -247,7 +253,7 @@ Run it once more:
 ```text
 Composition audit: loss
   ...
-  [PASS] Type size          smallest 9.5pt on page (floor 6.0)
+  [PASS] Type size          smallest 10.0pt on page (floor 6.0)
   [PASS] Line weight        2 strokes, thinnest 1.60pt on page (floor 1.0)
   ...
   -> ALL CHECKS PASS

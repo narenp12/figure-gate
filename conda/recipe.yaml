@@ -61,8 +61,8 @@ about:
     screen: a hue pair a colour-blind reader cannot tell apart, a colormap
     whose lightness reverses on itself instead of ordering the data, axis
     labels that fall below a legible point size once the figure is scaled to
-    its column width, clipped text, and Type 3 fonts, which IEEE PDF eXpress
-    refuses at upload.
+    its column width, clipped text, and Type 3 fonts, which some venues
+    do not accept.
 
     Two commands, check-palette and check-figure. An install exposes the
     modules as figure_gate.check_palette and figure_gate.check_figure; through

@@ -76,8 +76,13 @@ REMEDIES = (
     Remedy(
         "Axis redundancy",
         "share the furniture between panels: sharex/sharey when the axes are "
-        "created, or label_outer on a figure that already exists",
-        "for ax in fig.axes:\n"
+        "created. On a figure that already exists, give the panels one set of "
+        "limits before label_outer, which hides a scale without matching it. "
+        "The snippet is for a row of panels; use xlim for a column",
+        "panels = fig.axes  # the panels the row names\n"
+        "lims = [v for ax in panels for v in ax.get_ylim()]\n"
+        "for ax in panels:\n"
+        "    ax.set_ylim(min(lims), max(lims))\n"
         "    ax.label_outer()",
     ),
     Remedy(
@@ -127,8 +132,8 @@ REMEDIES = (
         "for ax in fig.axes:\n"
         "    for c in ax.collections:\n"
         "        s = c.get_sizes()\n"
-        "        if len(s):\n"
-        "            c.set_sizes(s.clip(None, s.min() * 5.0))",
+        "        if (s > 0).any():\n"
+        "            c.set_sizes(s.clip(None, s[s > 0].min() * 5.0))",
     ),
     Remedy(
         "Mark ratio",
@@ -141,10 +146,13 @@ REMEDIES = (
     Remedy(
         "Colormap kind",
         "use a ramp whose lightness runs one way: viridis for sequential, "
-        "RdBu for diverging, twilight for cyclic",
+        "RdBu for diverging, twilight for cyclic. Put the names the row gives in "
+        "`flagged`, so the panels it did not name keep their maps",
+        'flagged = {"jet"}\n'
         "for ax in fig.axes:\n"
         "    for artist in list(ax.images) + list(ax.collections):\n"
-        '        if getattr(artist, "get_array", lambda: None)() is not None:\n'
+        '        if (getattr(artist, "get_array", lambda: None)() is not None\n'
+        "                and artist.get_cmap().name in flagged):\n"
         '            artist.set_cmap("viridis")',
     ),
     Remedy(

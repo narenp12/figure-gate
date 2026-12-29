@@ -359,6 +359,10 @@ def test_every_cdn_script_is_pinned_to_an_exact_version():
     match = re.search(r"extra_javascript = \[(.*?)\]", text, re.S)
     assert match, "zensical.toml no longer declares extra_javascript"
     urls = re.findall(r'"([^"]+)"', match.group(1))
+    # A page may carry its own engine, as design.md does for its diagram.
+    for page in sorted(DOCS.glob("*.md")):
+        urls += re.findall(r'<script src="([^"]+)"',
+                           page.read_text(encoding="utf-8"))
     assert len(urls) >= 2, (
         f"expected the gates page's engine scripts in extra_javascript, "
         f"found {urls}")
@@ -548,3 +552,27 @@ def test_every_configured_extension_is_used_by_a_page():
 # take that fixture is racing it. Here it did, and skipped about half of
 # `-n auto` runs on "no built site" while the build it was waiting for was
 # already finished.
+
+
+def test_the_diagram_engine_loads_only_where_a_diagram_is():
+    """2.6 MB of script loaded on every page for one diagram. A page with a
+    diagram and no engine gets the bundle's fallback, a floating `mermaid@11`."""
+    assert "mermaid" not in re.search(
+        r"extra_javascript = \[(.*?)\]",
+        CONFIG.read_text(encoding="utf-8"), re.S).group(1)
+    for page in sorted(DOCS.glob("*.md")):
+        text = page.read_text(encoding="utf-8")
+        assert ("```mermaid" in text) == ("dist/mermaid.min.js" in text), page.name
+
+
+def test_gallery_images_are_lazy_and_hold_their_space():
+    """3.6 MB of figures loaded before the first scroll. A lazy image with no
+    size moves the page as it arrives, so each states its file's."""
+    images = re.findall(r"\]\(images/([\w-]+\.png)\)(?:\{ (.*?) \})?",
+                        (DOCS / "gallery.md").read_text(encoding="utf-8"))
+    assert len(images) >= 24
+    for i, (name, attributes) in enumerate(images):
+        header = (ROOT / "examples" / name).read_bytes()[16:24]
+        width, height = (int.from_bytes(header[k:k + 4], "big") for k in (0, 4))
+        assert f"width={width} height={height}" in attributes, name
+        assert ("loading=lazy" in attributes) == (i > 0), name

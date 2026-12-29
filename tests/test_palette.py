@@ -490,6 +490,48 @@ def test_the_window_the_style_guide_asks_for_is_sequential():
     assert cp.cmap_kind(windowed_samples("viridis", 0.05, 0.70)) == "sequential"
 
 
+@pytest.mark.parametrize("lo,hi", [(0.1, 1.0), (0.3, 1.0), (0.4, 1.0),
+                                   (0.0, 0.7)])
+@pytest.mark.parametrize("name", [
+    "RdBu", "RdYlBu", "RdYlGn", "Spectral", "coolwarm", "bwr", "seismic",
+    "PiYG", "PRGn", "BrBG", "PuOr", "RdGy"])
+def test_a_diverging_map_cut_to_unequal_arms_is_diverging(name, lo, hi):
+    """Data from -2 to 5 takes a map cut like this to keep zero neutral. The
+    split was at the middle sample only, so each one classified `misc`."""
+    np = pytest.importorskip("numpy")
+    colormaps = pytest.importorskip("matplotlib").colormaps
+    cut = [tuple(c) for c in colormaps[name](np.linspace(lo, hi, 256))[:, :3]]
+    assert cp.cmap_kind_rgb(cut) == "diverging"
+    assert cp.cmap_kind_rgb(cut[::-1]) == "diverging"
+
+
+def test_one_turn_at_a_saturated_colour_is_still_misc():
+    """These four turn once, away from the middle, as a cut diverging map does.
+    `CMAP_CENTER_CHROMA_MAX` sits between their turns and the named maps'."""
+    np = pytest.importorskip("numpy")
+    colormaps = pytest.importorskip("matplotlib").colormaps
+
+    def turn_chroma(name):
+        labs = [cp.linear_to_oklab(tuple(cp._srgb_to_linear(float(c))
+                                         for c in rgb[:3]))
+                for rgb in colormaps[name](np.linspace(0, 1, 256))]
+        ls = [lab[0] for lab in labs]
+        arms = [i for i in (ls.index(max(ls)), ls.index(min(ls)))
+                if 0 < i < 255 and all(
+                    cp._back_travel(arm) < cp.CMAP_BACKTRAVEL_MAX
+                    for arm in (ls[:i + 1], ls[i:]))]
+        return min(np.hypot(*labs[i][1:]) for i in arms)
+
+    for name in ("jet", "cool", "ocean", "spring"):
+        rgb = [tuple(c) for c in colormaps[name](np.linspace(0, 1, 256))[:, :3]]
+        assert cp.cmap_kind_rgb(rgb) == "misc", name
+    assert turn_chroma("ocean") == pytest.approx(0.141, abs=5e-4)
+    assert min(turn_chroma(n) for n in ("jet", "cool", "spring")) \
+        == pytest.approx(0.215, abs=5e-4)
+    assert max(turn_chroma(n) for n in ("Spectral", "RdYlGn", "RdYlBu")) \
+        == pytest.approx(0.082, abs=5e-4)
+
+
 def test_a_narrow_window_classifies_the_same_read_either_way():
     pytest.importorskip("matplotlib")
     samples = windowed_samples("Greys", 0.20, 0.35)
@@ -891,6 +933,89 @@ def _stone_nd(la, lb):
     """Stone et al.'s per-axis distance at 0.333 degrees, in ND(50) units."""
     return math.sqrt(sum(((x - y) / n) ** 2 for x, y, n in zip(
         _cielab(la), _cielab(lb), STONE_ND_THIRD_DEGREE)))
+
+
+@pytest.mark.parametrize("ordinal", [False, True])
+def test_an_empty_palette_is_an_error(ordinal):
+    """`check([])` passed, and `--ordinal` raised from inside `max`."""
+    with pytest.raises(ValueError, match="no colors"):
+        cp.check([], ordinal=ordinal)
+
+
+@pytest.mark.parametrize("args", [[""], [" , "], ["", "--ordinal"], ["", "--json"]])
+def test_the_cli_exits_2_when_it_is_given_no_colors(args):
+    """An unset shell variable reached the CLI as "" and the build passed."""
+    import subprocess
+    import sys
+    run = subprocess.run([sys.executable, cp.__file__, *args],
+                         capture_output=True, text=True)
+    assert run.returncode == 2, run.stdout
+    assert "no colors given" in run.stderr
+
+
+def test_a_ramp_of_one_step_has_no_steps_to_be_uneven():
+    ok, rows = cp.check(["#44bf70"], ordinal=True)
+    detail = {name: (status, d) for name, status, d in rows}["Step uniformity"]
+    assert detail == (True, "single step")
+
+
+def test_a_seventh_hue_can_clear_the_floors():
+    """The guide said none could. Six is a chosen limit."""
+    slots = ["#E69F00", "#56B4E9", "#009E73", "#0072B2", "#D55E00", "#CC79A7"]
+    ok, rows = cp.check([*slots, "#90183c"], all_pairs=True)
+    assert ok, rows
+
+
+def test_the_six_slots_carry_the_evidence_for_the_floors():
+    """15 pairs in the gamut the floors are defined on. Black and yellow are
+    outside it, and the other 13 pairs each include one."""
+    import itertools
+    slots = ["#E69F00", "#56B4E9", "#009E73", "#0072B2", "#D55E00", "#CC79A7"]
+    pairs = [cp.pair_separation(a, b) for a, b in itertools.combinations(slots, 2)]
+    assert len(pairs) == 15 and 28 - len(pairs) == 13
+    assert min(p["cvd"] for p in pairs) >= cp.CVD_TARGET
+    assert min(p["normal"] for p in pairs) >= cp.NORMAL_FLOOR
+    for out in ("#000000", "#F0E442"):
+        rows = {n.split(" (")[0]: s for n, s, _ in cp.check([out])[1]}
+        assert rows["Lightness band"] is False or rows["Chroma floor"] is False
+
+
+def test_no_srgb_colour_leaves_a_cone_channel_negative():
+    """The step into `_post_adapt` is linear in the colour, so the eight
+    corners of the cube bound every colour in it."""
+    seen = []
+    with pytest.MonkeyPatch.context() as mp:
+        real = cp._post_adapt
+        mp.setattr(cp, "_post_adapt", lambda v, f: seen.append(min(v)) or real(v, f))
+        for r in (0, 1):
+            for g in (0, 1):
+                for b in (0, 1):
+                    cp.linear_to_cam02ucs((r, g, b))
+    assert len(seen) == 8 and min(seen) > -1e-9, seen
+
+
+def test_no_failing_value_prints_as_the_limit_it_misses():
+    """15 of 2,380 failing pairs printed dE 10.5 against a target of 10.5, and
+    8 of 2,003 printed 21.0 against 21."""
+    assert cp._shown(10.47, 10.5) == "10.4"
+    assert cp._shown(10.5, 10.5) == cp._shown(10.54, 10.5) == "10.5"
+    assert cp._shown(9.96, 10.5) == "10.0"
+    assert cp._shown(2.996, 3.0, 2) == "2.99"
+    a, b = "#000000", "#ffffff"
+    assert "dE 10.4 " in cp._cvd_detail(a, b, 10.47, "protan", "1.0", 9.0)
+    assert "dE 20.9 " in cp._normal_detail(a, b, 20.97)
+
+
+def test_the_floors_against_szafirs_thinnest_line():
+    """`style-guide.md` states the two ratios, and the target size they leave
+    the fitted range by."""
+    line = (15.35 + 13.92 + 19.47) / 3
+    assert round(line, 1) == 16.2
+    assert round(cp.CVD_TARGET * 1.99 / line, 1) == 1.3
+    assert round(cp.NORMAL_FLOOR * 1.99 / line, 1) == 2.6
+    stroke = math.degrees(math.atan(25.4 / 72 / 400))
+    assert round(stroke, 2) == 0.05
+    assert round(0.333 / stroke, 1) == 6.6
 
 
 def test_the_size_model_at_2x_fails_two_shipped_pairs_under_simulation():
